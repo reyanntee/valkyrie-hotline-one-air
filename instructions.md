@@ -14,6 +14,23 @@ The primary quality target is natural spoken interaction:
 
 Do not optimize primarily for encyclopedic knowledge, complex reasoning, coding ability, or long answers.
 
+## Mandatory change workflow
+
+All agents and contributors must follow this exact workflow for edits and implementation work:
+
+**STOP → DIAGNOSE → EDIT → SAVE → QA → RUN → OBSERVE → REPEAT**
+
+- **STOP:** Pause before changing anything. Avoid speculative edits.
+- **DIAGNOSE:** Inspect the relevant source, configuration, and current behavior. Find the actual cause or define the requested change clearly.
+- **EDIT:** Make the smallest direct change that addresses the diagnosis. Reuse existing components and connect them directly where practical.
+- **SAVE:** Save the change. A simple hash/checksum comparison is sufficient when a change check is needed; do not add complex tracking or watcher systems for this.
+- **QA:** Review the diff. Check syntax, configuration, references, and likely regressions. Run focused tests or validation.
+- **RUN:** Execute the affected application or component using the simplest existing command.
+- **OBSERVE:** Inspect real logs, outputs, runtime behavior, and resource usage. A successful save or process start alone is not proof of correctness.
+- **REPEAT:** If observations reveal a problem, return to STOP, diagnose using the new evidence, and repeat the cycle.
+
+For every task, state what changed and which QA/run/observation steps were actually completed. Explicitly state what remains unverified. Never fabricate test results.
+
 ## Knowledge and topic handling
 
 The model does not need to internally know everything about an episode. Episode material is supplied through a separate topic card, ideally prepared from pre-researched sources.
@@ -59,13 +76,13 @@ Topic cards are episode-specific and must remain separate from personality cards
 
 Keep researched facts distinct from discussion prompts and opinions. Retain source URLs and verification status where available.
 
-## Shared model and concurrency
+## Shared model and GPU execution
 
-Use one loaded model with independent request contexts for the three hosts. Each host has its own personality prompt and conversation state. A shared inference server may batch or schedule requests; this does not mean the hosts share one persona or one conversation history.
+Use one loaded model with independent request contexts for the three hosts. Each host has its own personality prompt and conversation state. Do not load three copies of the same model.
 
-The initial design target is three concurrent logical sessions. Test actual throughput and latency on the RTX 3060 8 GB before fixing context sizes, quantization, or slot settings.
+The inference service should use the NVIDIA GPU directly through Docker GPU passthrough and the backend's CUDA support. Keep model weights resident on the GPU as far as the 8 GB VRAM budget permits; choose quantization/context settings based on measured memory use. Do not route inference through an unnecessary CPU-only service or introduce needless copies.
 
-The runtime is responsible for turn coordination, request scheduling, and preventing overlapping spoken output. It should not choose the hosts' opinions or write their dialogue for them.
+The harness should call the inference API directly. Do not add an application-level queue, broker, worker pool, or scheduling subsystem. Keep only the minimal turn coordination needed to avoid conflicting host output. If the inference backend itself serializes or limits concurrent generation, accept that behavior initially rather than building a separate queue around it.
 
 ## Development approach
 
@@ -78,9 +95,11 @@ The runtime is responsible for turn coordination, request scheduling, and preven
 
 ## Simplicity and scope control
 
-Prefer Python async primitives and a small internal event/room abstraction initially. Avoid premature infrastructure.
+Prefer direct connections, direct API calls, and small Python functions. Keep the implementation easy to inspect and debug.
 
-Do not introduce a vector database, Redis, external message broker, complex multi-agent framework, separate model per host, or weight fine-tuning without a concrete measured requirement.
+Do not introduce a vector database, Redis, external message broker, application-level queue, worker orchestration, complex multi-agent framework, separate model per host, or weight fine-tuning without a concrete measured requirement.
+
+A simple hash/checksum check is enough for detecting whether a prompt card, configuration, or file changed when that check is useful. Do not build elaborate file watchers, state synchronization, or change-detection machinery.
 
 Prompt iteration is not model fine-tuning. Treat actual weight fine-tuning as a later, separate decision supported by collected examples and evaluation results.
 
