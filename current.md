@@ -11,7 +11,7 @@
 - Containers: `valkyrie-hotline-on-air-harness`, `valkyrie-hotline-on-air-ollama`, `valkyrie-hotline-on-air-tts` — all healthy at final observation.
 - Hardware: RTX 3060 8 GB, Ryzen 7 5800X, 32 GB RAM.
 - `gemma4:e4b` is the only approved inference default; `nemotron-3.5-bolt:e4b` remains fallback. One E4B model at a time.
-- Pocket TTS 4.0.1 runs CPU-only (PyTorch 2.14.1+cpu), two CPU threads, isolated sidecar; no GPU assignment.
+- Pocket TTS 4.0.1 runs CPU-only (PyTorch 2.14.1+cpu), two CPU threads, isolated sidecar; no GPU assignment. It auto-loads at sidecar start; Runtime Control TTS Load/Unload buttons and backend lifecycle endpoints are not yet implemented.
 
 ## New spoken-preview path (2026-12-21)
 
@@ -24,7 +24,7 @@
 
 ## QA and constraints
 
-- `python -m unittest discover -s tests -p 'test_*.py' -v`: **28/28 passed**.
+- `python -m unittest discover -s tests -p 'test_*.py' -v`: **29/29 passed**.
 - `py_compile`, `docker compose config --quiet`, and inline WebUI JS `node --check`: passed.
 - All three project containers healthy; Ollama was not rebuilt or restarted. No unrelated containers touched.
 - Local preview WAV and metadata live in `data/audio/` and `data/preview_turns.json`; do not commit. Model weights/runtime outputs/secrets also stay local.
@@ -32,7 +32,7 @@
 
 ## Next
 
-Ask the user to audition the Pocket TTS samples and Freya turn for expressiveness, pronunciation and host fit. Review/approve persona cards, then implement persistent shared conversation history and lightweight Director consume/route/selection. Keep Trio Start disabled until cancellation and safe-stop behavior are real.
+First add authoritative TTS model Load/Unload APIs and Runtime Control buttons; Pocket TTS currently auto-loads with its sidecar. Then ask the user to audition the samples/Freya turn and review persona cards, followed by persistent shared conversation history and lightweight Director consume/route/selection. Keep Trio Start disabled until cancellation and safe-stop behavior are real.
 
 Read **[handover.md](./handover.md)** for the full verified state, benchmark metrics, architecture, routes and session notes. It remains the single source of truth.
 
