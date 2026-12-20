@@ -6,19 +6,33 @@ Local-first, conversation-driven AI podcast runtime for three distinct hosts: Fr
 
 The local two-container foundation and WebUI are running. The two approved base-model candidates—Nemotron 3.5 Bolt E4B and Gemma 4 E4B—completed the fixed seven-case suite and two neutral five-turn shared-history scenarios. **Gemma 4 E4B (`gemma4:e4b`) is selected as the initial base model**; Nemotron remains installed as a fallback.
 
-A separate five-turn Gemma test used draft host persona cards adapted from the original Valkyrie Hotline's explicit persona/style definitions. The cards produced different perspectives, but remain draft-only and are not integrated into the live runtime yet.
+Three persona-guided five-turn Gemma tests were also completed, adapting the original Valkyrie Hotline's explicit public persona/style guidance. Freya, Silmeria and Lenneth show different conversational priorities, but the three card versions remain drafts and are not integrated into the live runtime.
 
 ## Model comparison and selection
 
 Across the two neutral five-turn scenarios, Gemma averaged 84.25/100 on the manual weighted conversation rubric; Nemotron averaged 82.50/100. The 1.75-point gap is modest, but Gemma showed stronger callbacks, continuity, and social warmth. Pooled generation rates were effectively tied (66.39 vs 65.66 tokens/s). Gemma's mean cold load was about 11.3 seconds faster, and its first-turn GPU snapshots showed roughly 0.7–0.8 GiB more headroom. These are short controlled comparisons, not statistical proof or a peak-memory benchmark.
 
-## Persona-guided test
+## Persona-guided commentary refinement
 
-The draft cards scored 78.0/100 for general conversational quality and 4.3/5 for overall persona differentiation. Freya brought a strategic/cultural lens, Silmeria focused on practical design trade-offs, and Lenneth brought a heritage/community perspective. The main issue was spoken cadence: responses ran 38–51 words and often sounded more formal or abstract than the desired casual podcast style. Two interpretations were stated too confidently for the episode notes. Review the local `personas/host_personas_v1.json` draft and `tests/multiturn_scorecard_v4_persona.md` before approving the identities.
+The same five-turn Gemma scenario was used for three successive prompt/card passes:
+
+| Pass | Persona set | Mean words per turn | Quality | Main result |
+|---|---|---:|---:|---|
+| v4 | v1 baseline | 42.8 | 78.0/100 | Distinct voices, but formal and abstract |
+| v5 | v2 plain-language / evidence rules | 37.0 | Not separately scored | Shorter, but still above 32 words |
+| v6 | v3 strict 32-word maximum | 34.8 | 77.0/100 | Only 2/5 turns met the requested maximum |
+
+The voices remain distinct: Freya broadens the cultural/strategic view, Silmeria tests practical details, and Lenneth considers people and accessibility. Lenneth had the strongest grounded delivery in v6. Silmeria still used phrases such as “spatial choreography”; Freya drifted into abstract phrases such as “compelling public assets.”
+
+The important finding is that prompt-only word limits are not reliably enforced by Gemma. More prescriptive text increased prompt size but did not ensure concise output. Review the three local drafts before production approval. See `tests/multiturn_scorecard_v6_persona.md` for the transcript, scoring and detailed assessment.
+
+## Next design decision
+
+Test a separate, bounded commentary-length enforcement method rather than adding more persona prose. Options to measure include a shorter generation budget or a conditional same-model rewrite for responses above the target. It must preserve meaning, evidence and each host's voice, add no claims, and fail open to the original. Measure fluency, latency and truncation risk before integrating it into the live app.
 
 ## Planned text polish
 
-A small post-generation grammar/fluency stage is planned. It must preserve meaning, facts, host tone, and approximate length; make no substantive additions; retain both raw and polished text; and fail open to the original output. Start with deterministic cleanup and add a constrained same-model proofread pass only if real examples justify its extra latency. Do not add a second resident model on the 8 GB GPU.
+A minimal post-generation grammar/fluency stage remains planned. It must preserve meaning, facts, host tone, and approximate length; make no substantive additions; retain both raw and polished text; and fail open to the original output. Do not add a second resident model on the 8 GB GPU.
 
 Local WebUI: http://127.0.0.1:18780  
 Local Ollama API: http://127.0.0.1:11435
