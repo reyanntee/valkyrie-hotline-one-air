@@ -72,7 +72,7 @@ Two project containers are running:
 - `tests/multiturn_exchange_v5.json` — same scenario/cues/settings with persona v2 and softer spoken-length/evidence rules
 - `tests/multiturn_exchange_v6.json` — same scenario/cues/settings with persona v3 and a 32-word hard-limit instruction
 - `tests/run_multiturn_comparison.py` — standard-library sequential runner with per-turn metrics and unload verification
-- `tests/run_rewrite_experiment.py` and `tests/test_rewrite_mechanism.py` — isolated conditional Gemma rewrite experiment and focused unit tests; no live runtime integration
+- `tests/run_rewrite_experiment.py`, `tests/test_rewrite_mechanism.py`, and `tests/test_model_lifecycle.py` — isolated rewrite diagnostics and focused tests for the authoritative inference model lifecycle; no rewrite stage is integrated into runtime
 - `tests/rewrite_mechanism_scorecard_v1_v2.md` — manual assessment and measured results for free-paraphrase v1 and extractive-only v2
 - `tests/multiturn_scorecard_template.md`, `tests/multiturn_scorecard_v2.md`, `tests/multiturn_scorecard_v3.md`, `tests/multiturn_scorecard_v4_persona.md`, and `tests/multiturn_scorecard_v6_persona.md` — shared rubric, neutral comparisons, and persona-guided evaluation
 - `data/conversation_suite_v1_results_complete_20261220.json` — local machine-readable seven-case results
@@ -90,7 +90,7 @@ Open **http://127.0.0.1:18780**. Vertical menu:
 2. **Live conversation** — shared transcript surface and user input composer (“Send to Director”).
 3. **Model Lab** — test the two candidates with matching prompts and optional research excerpts; run sequentially; view saved output and timings.
 4. **Episode topic** — title and background editor with local persistence.
-5. **Runtime control** — Stop Trio safe-state control.
+5. **Runtime control** — Stop Trio safe-state control and authoritative inference-model load/unload controls.
 
 ### Implemented
 
@@ -98,15 +98,15 @@ Open **http://127.0.0.1:18780**. Vertical menu:
 - Stop Trio sets `trio_running=false`, `director_running=false`, `stop_latched=true`.
 - Director inbox accepts and persists user-input events at `POST /api/director/input`. Pending items appear in the Live conversation view.
 - Model Lab APIs and UI work. Results persist to `data/model_lab.json`.
-- Model Lab allows only the two chosen model tags and serializes tests.
+- Model Lab allows only the two chosen model tags and shares `MODEL_OPERATION_LOCK` with inference load/unload operations, preventing concurrent GPU model operations.
 - Model Lab sets `keep_alive: 0`, so the test model unloads after a request.
+- Runtime Control exposes the configured default (`gemma4:e4b`) and the approved Nemotron fallback; load/unload is verified against Ollama `/api/ps`.
 
 ### Not implemented yet — do not claim otherwise
 
 - Conversation core and host generation loop. Transcript API currently returns no host messages.
 - Director consumption, acknowledgement, routing, turn eligibility, and host selection. Inbox events remain pending.
 - Trio Start; currently HTTP 409 because the runtime is not implemented.
-- Authoritative operator UI controls for loading/unloading the configured base model (outside Model Lab).
 - On Air host personality cards v1–v3 are present locally, adapted only from the original Valkyrie Hotline's explicit persona/style source and subsequent public test observations. Three persona-guided five-turn Gemma tests were completed. They are not user-approved, loaded by the app, or integrated into the live runtime.
 - TTS.
 - End-of-turn grammar/fluency polishing (planned only; not implemented).
@@ -190,7 +190,7 @@ There are now **17 saved Model Lab records** locally: the original three smoke t
 - `POST /api/lab/test` — run one test against the two allow-listed tags.
 - `GET /api/lab/results` — retrieve saved results.
 - Saved results: `data/model_lab.json`, `schema_version: 1` (17 records at this handoff: three prior smoke tests plus 14 suite generations).
-- Single active test lock prevents simultaneous model runs.
+- Shared `MODEL_OPERATION_LOCK` prevents overlap between Model Lab calls and inference-model lifecycle operations.
 - Prompt max length 2,000 chars; research excerpt max length 3,500 chars.
 - Test records include prompt, excerpt, response, model, context/batch settings, prompt/output token counts, cold-load seconds, generation seconds, wall time, and tokens/second.
 - Browser calls the harness API; it does not connect directly to Ollama.
