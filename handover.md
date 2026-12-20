@@ -3,8 +3,8 @@
 **Last updated:** 2026-12-21  
 **Project:** Valkyrie Hotline — On Air  
 **Repository:** https://github.com/reyanntee/valkyrie-hotline-one-air  
-**Current phase:** Three-host continuous-topic Director, persistent group transcript, audience-event priority, Start/Stop, female-coded Anna/Eve/Fantine voice map, speech-clarity DSP, and one-turn-ahead Gemma/Pocket TTS preparation are deployed and live-tested. The WebUI has a preloaded, auto-advancing full-WAV on-air queue. Gemma 4 E4B remains selected; Pocket TTS 4.0.1 remains CPU-only. Reference audits of HERDR and Project Freya are recorded in Section 8F. Persona-card drafts remain unapproved.  
-**Next task:** Have the user listen to the on-air queue, assess all three voices and confirm actual audible turn transitions. Gapless browser playback is not yet accepted. Real Twitch/YouTube event ingestion/moderation is not connected; local audience-event controls are implemented. Add authoritative TTS Load/Unload controls when returning to Runtime Control. Keep one host speaking at a time and 25–40 words as soft guidance—not a hard ceiling.
+**Current phase:** Three-host continuous-topic Director, event priority, Start/Stop, one-turn-ahead Gemma/Pocket TTS preparation and preloaded on-air WAV queue are deployed. A crisp spoken-delivery prompt pass and explicit English Pocket TTS loading are deployed. Audition voices: Freya/Jane, Silmeria/Eve, Lenneth/Mary. A controlled three-host exchange completed and all three WAVs validated. Browser listening, accent acceptance and gapless playback remain outstanding. Gemma 4 E4B remains selected; Pocket TTS 4.0.1 remains CPU-only. Reference audits are in Section 8F; the latest voice/delivery pass is in Section 8H. Persona-card drafts remain unapproved.  
+**Next task:** Have the user listen to Jane/Eve/Mary in the on-air queue and confirm the General American direction, distinct character fit, clarity, pacing and audible transitions. Gapless browser playback is not yet accepted. Real Twitch/YouTube event ingestion/moderation is not connected; local audience-event controls are implemented. Add authoritative TTS Load/Unload controls when returning to Runtime Control. Keep one host speaking at a time and 25–40 words as soft guidance—not a hard ceiling.
 
 > **This file is the single source of truth for session handoffs.** At the end of each work session, update or replace this file with the latest verified state. A new chat should need only a short prompt telling it to read this file and continue. Do not create competing handoff documents unless there is a specific reason.
 
@@ -829,12 +829,61 @@ The complete automated suite still passes **47/47**. Python compilation, inline 
 
 **Remaining production gate:** the user must audition the new three-voice WAV queue in the browser, checking pronunciation, perceived clarity, character fit, pacing, and the audible transitions between turns. The browser requires an initial user Play gesture. Do not claim gapless playback or production approval until that listening check is accepted. Persona drafts v1–v3 remain unapproved, and real Twitch/YouTube ingestion and moderation remain unconnected.
 
+## 8H. English voice alignment and crisp spoken-delivery audition (2026-12-21)
+
+This pass responds to the user's live-listening feedback: keep the quick turn-taking, make every host sound English, make the voices distinct, and make the spoken wording cleaner and more direct.
+
+### Diagnosis
+
+- The earlier Pocket TTS map used Freya/Anna, Silmeria/Eve and Lenneth/Fantine. The voices were already English-language presets, but Anna and Fantine are commonly described as British-accented while Eve is American-accented. The sidecar previously relied on Pocket TTS's default language selection rather than explicitly requesting English.
+- The production prompt already asked for natural spoken English, but transcripts showed repeated openings ("If...", "That makes me think...", "It sounds like..."), paraphrasing of the previous host, long clause chains, jargon and consultant-like wording.
+- The three hosts' perspective differences were present, but their sentence rhythm and filler patterns were too similar. The persona-card drafts v1-v3 remain unapproved and are still not loaded; this change retains temporary live audition lenses.
+
+### Changes deployed
+
+- Pocket TTS now loads explicitly with `TTSModel.load_model(language="english")`.
+- The audition voice map is now **Freya → Jane, Silmeria → Eve, Lenneth → Mary**. These are three distinct English presets provisionally selected for a consistent General American direction. This is an audition map, not final voice approval.
+- The live Trio prompt now prioritizes a clear point first, short clauses, contractions, everyday words, one fresh contribution, natural sentence variation and building on one specific detail. It explicitly discourages habitual filler openings, repeated summaries, jargon, abstract/consultant wording, invented compound terms and automatic end-of-turn questions.
+- Temporary host delivery lenses are more distinct: Freya is quick, poised and creatively observant; Silmeria is crisp, practical and quietly wry; Lenneth is warm, measured and human-centred. The 25–40-word guidance remains a soft pacing guide, never a hard ceiling.
+- The single-turn audio preview prompt received the same spoken-language cleanup. No second LLM rewrite stage, extra service, GPU model or change to the look-ahead/turn-taking architecture was added.
+
+### Controlled live run
+
+A fresh three-host exchange was run through the deployed harness against the existing fictional "market after dark" topic. The sequence was Freya → Silmeria → Lenneth, using Jane → Eve → Mary.
+
+| Host | Voice | Words | Inference wall time | TTS synthesis | Speech duration | First audio |
+|---|---|---:|---:|---:|---:|---:|
+| Freya | Jane | 28 | 46.33 s* | 8.685 s | 9.36 s | 819 ms |
+| Silmeria | Eve | 34 | 1.47 s | 8.205 s | 11.04 s | 178 ms |
+| Lenneth | Mary | 30 | 1.71 s | 8.324 s | 10.64 s | 121 ms |
+
+*Freya's inference wall time includes the cold Gemma runner/model initialization. The later two host requests were 1.47 s and 1.71 s. This one run does not change the earlier steady-state comparison or prove a new speed improvement.
+
+All three turns completed. Each WAV was retrieved from the harness audio endpoint with HTTP 200 and checked for valid RIFF/WAVE content. TTS stayed CPU-only and single-flight. The next host's text still overlaps the current host's TTS preparation. The measured TTS generation times were 8.205–8.685 s for 9.36–11.04 s of speech; these measurements support the existing look-ahead design but do not prove browser-level gapless playback.
+
+The sample output was more direct and differentiated: Freya proposed warm lighting, Silmeria tested the ground-surface practicality, and Lenneth linked uneven surfaces to accessibility. This is an encouraging three-turn sample, not a subjective acceptance test; the assistant cannot hear the user's speakers.
+
+### QA, deployment and final state
+
+- Python compilation passed for the harness, TTS service and all test modules.
+- `docker compose config --quiet` passed.
+- `python -m unittest discover -s tests -p 'test_*.py' -v`: **47/47 passed** after the prompt assertions were updated.
+- Rebuilt and recreated only `personality-harness` and `pocket-tts`; Ollama and unrelated Docker projects were not restarted or modified.
+- Both updated containers became healthy. TTS startup logs and live `/api/status` confirmed Pocket TTS 4.0.1 ready on CPU, language explicitly English, and voice map Jane/Eve/Mary.
+- SHA-256 checks confirmed the deployed `/app/app.py` and `/app/tts_service.py` match the local source files.
+- The three new WAV assets were checked through the harness endpoint. Gemma was explicitly unloaded afterwards and `/api/ps` showed no resident model. Trio and Director remain stopped with `stop_latched=true`; Pocket TTS remains ready.
+
+### Remaining acceptance
+
+The user still needs to listen to the three new voices and the on-air queue. Confirm the accent direction, each voice's character fit, pronunciation, clarity, pacing and audible turn transitions. Browser-level gapless playback is still unverified and requires the initial user Play gesture. Do not mark Jane/Eve/Mary production-approved until the user accepts them. Persona drafts v1-v3 remain drafts; real Twitch/YouTube ingestion and moderation remain unconnected.
+
+
 ## 9. Implementation after model selection and personality design
 
-1. Keep local persona drafts v1–v3 unapproved until the user reviews the three voices and preferred spoken delivery. Do not assume any draft is final.
+1. Keep local persona drafts v1–v3 unapproved until the user reviews Jane/Eve/Mary, confirms the General American accent direction and approves the preferred spoken delivery. Do not assume any draft is final.
 2. Use 25–40 words as an optional spoken-pacing guide, not a strict target or pass/fail criterion. The third live exchange moved closer to this range, but keep the natural thought first.
 3. The conditional rewrite experiments are complete as diagnostics. v1 free paraphrase could add an unsupported detail; v2 extractive shortening could remove a distinct point. Neither should be integrated as a mandatory word-count enforcement stage.
-4. Ask the user to audition all three host voices and the latest clips for character fit, pronunciation, pace and perceived warmth. The assistant can inspect transcripts and technical audio metrics, but cannot hear the user's speakers.
+4. Ask the user to audition the Jane/Eve/Mary host voices and latest clips for accent, character fit, pronunciation, pace and perceived warmth. The assistant can inspect transcripts and technical audio metrics, but cannot hear the user's speakers.
 5. Review the persona drafts with the user, approve concise production cards, and replace the temporary audition lenses only after approval. Preserve exactly one active host card per generation.
 6. Continue focused conversation refinement from the third exchange: remove awkward/abstract phrases such as “being plopped with vendors” and “activation”; keep Silmeria's practical specificity, Freya's creative detail, and Lenneth's human perspective without making any of them sound like a written report. Do not bolt on a second LLM rewrite pass without measured need.
 7. Improve first-run inference warm-up: the first post-deployment live turn took 45.18 s wall time, while Gemma-reported token generation itself was 0.79 s; the Ollama log recorded a roughly 40.2 s cold runner startup. Investigate one warm-up using the same 4K/batch64 options as live generation.
@@ -842,7 +891,7 @@ The complete automated suite still passes **47/47**. Python compilation, inline 
 9. Keep Trio Start/Stop, shared transcript, Director routing and per-turn TTS enabled for continued local audition. Improve cancellation only with a measured need: Stop currently blocks additional turns at the next generation/TTS boundary, but does not forcibly abort an in-flight Ollama HTTP request.
 10. Keep full-utterance captions, per-turn replay and the one-player preloaded WAV queue. The queue starts after a user gesture and auto-advances; the current look-ahead timing supports fewer gaps but browser-level seamless handoff is not accepted until the user listens. Do not add host overlap, word timing or a mixer unless listening demonstrates a real need.
 11. Keep inference and GPU TTS serialized; never co-load a second large model with Gemma on the 8 GB GPU. Do not disturb unrelated containers.
-12. Keep all persona approval, voice selection and final podcast naturalness decisions with the user; do not promote the audition output to a production-quality claim from a three-cue test.
+12. Keep all persona approval, Jane/Eve/Mary voice selection and final podcast naturalness decisions with the user; do not promote the audition output to a production-quality claim from a three-turn test.
 
 
 ## 10. Architecture constraints to preserve
@@ -868,4 +917,4 @@ The latest local implementation and model artifacts are not automatically synchr
 
 ## 12. Minimal prompt for the next chat
 
-> Continue Valkyrie Hotline — On Air. Read the repository's latest handover.md first; it is the single source of truth. Gemma 4 E4B is selected; Nemotron 3.5 Bolt E4B remains fallback. HERDR and Project Freya reference audits informed a local Director event-priority loop and one-turn-ahead Gemma/Pocket TTS pipeline; no HERDR service or extra CUDA TTS model was deployed. Freya/Anna, Silmeria/Eve and Lenneth/Fantine are the deployed female-coded voice presets, with speech-clarity-v1 enabled. The Director continues the saved topic and prioritizes local chat/question, donation, Super Chat and raid events at host-turn boundaries; real platform ingestion/moderation is not connected yet. One On-air player preloads complete WAVs and auto-advances after the initial user Play gesture. A real three-host exchange completed with mean 10.65 s TTS synthesis for 14.11 s speech, RTF 1.334; browser-level no-gap playback and subjective voice clarity still need user audition. 47/47 tests passed. All three containers are healthy; Trio is stopped, Gemma unloaded, Pocket TTS ready on CPU. The host source matches the deployed harness/TTS image hashes. Persona drafts v1–v3 remain unapproved; only temporary audition lenses are used. Next ask the user to listen to the on-air queue and evaluate voices/transitions, then pursue measured refinements. Follow STOP → DIAGNOSE → EDIT → SAVE → QA → RUN → OBSERVE → REPEAT.
+> Continue Valkyrie Hotline — On Air. Read the repository's latest handover.md first; it is the single source of truth. Gemma 4 E4B is selected; Nemotron 3.5 Bolt E4B remains fallback. HERDR and Project Freya reference audits informed a local Director event-priority loop and one-turn-ahead Gemma/Pocket TTS pipeline; no HERDR service or extra CUDA TTS model was deployed. Freya/Jane, Silmeria/Eve and Lenneth/Mary are the deployed English audition presets, with explicit English model loading, speech-clarity-v1 and crisp spoken-delivery prompts enabled. A fresh three-turn live run validated all three WAVs; user listening and gapless browser playback remain unverified. The Director continues the saved topic and prioritizes local chat/question, donation, Super Chat and raid events at host-turn boundaries; real platform ingestion/moderation is not connected yet. One On-air player preloads complete WAVs and auto-advances after the initial user Play gesture. A real three-host exchange completed with mean 10.65 s TTS synthesis for 14.11 s speech, RTF 1.334; browser-level no-gap playback and subjective voice clarity still need user audition. 47/47 tests passed. All three containers are healthy; Trio is stopped, Gemma unloaded, Pocket TTS ready on CPU. The host source matches the deployed harness/TTS image hashes. Persona drafts v1–v3 remain unapproved; only temporary audition lenses are used. Next ask the user to listen to the on-air queue and evaluate voices/transitions, then pursue measured refinements. Follow STOP → DIAGNOSE → EDIT → SAVE → QA → RUN → OBSERVE → REPEAT.
