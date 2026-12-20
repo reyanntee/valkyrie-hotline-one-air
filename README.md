@@ -4,7 +4,7 @@ Local-first, conversation-driven AI podcast runtime for three distinct hosts: Fr
 
 ## Current phase
 
-The local two-container foundation and WebUI are running. The two approved base-model candidates—Nemotron 3.5 Bolt E4B and Gemma 4 E4B—completed the fixed seven-case suite and two neutral five-turn shared-history scenarios. **Gemma 4 E4B (`gemma4:e4b`) is selected as the initial base model**; Nemotron remains installed as a fallback.
+The local three-container foundation and WebUI are running: the harness, Ollama inference server, and a CPU-only Pocket TTS preview sidecar. The two approved base-model candidates—Nemotron 3.5 Bolt E4B and Gemma 4 E4B—completed the fixed seven-case suite and two neutral five-turn shared-history scenarios. **Gemma 4 E4B (`gemma4:e4b`) is selected as the initial base model**; Nemotron remains installed as a fallback.
 
 Three persona-guided five-turn Gemma tests were also completed, adapting the original Valkyrie Hotline's explicit public persona/style guidance. Freya, Silmeria and Lenneth show different conversational priorities, but the three card versions remain drafts and are not integrated into the live runtime.
 
@@ -32,17 +32,21 @@ The 32-word figure is an optional pacing reference, not a hard ceiling or pass/f
 
 Two isolated same-model rewrite experiments were completed as diagnostics. Free-paraphrase v1 could add an unsupported detail. Extractive-only v2 prevented new/reordered words but still removed a distinct accessibility point from a Lenneth reply. Neither version is planned for mandatory runtime use. See `tests/rewrite_mechanism_scorecard_v1_v2.md` for the findings.
 
-Next: review and approve the host cards, build the shared conversation loop and lightweight Director, then add TTS once text generation and turn-taking are stable. The initial local TTS shortlist is Fun-CosyVoice3 0.5B (expressive-control candidate), Pocket TTS (CPU fallback), and Qwen3-TTS 0.6B (secondary comparison); upstream latency claims still need local measurement. Judge pacing with real voices by listening quality, time-to-first-audio, total turn latency and interruption behavior—not a strict word counter.
+Next: audition Pocket TTS's three built-in voice samples and approve/adjust the voice mapping; review the persona cards; then build the shared conversation loop and lightweight Director. Pocket TTS already supports an isolated spoken-preview path, but full live Trio TTS waits for the text loop. Benchmark CosyVoice3 only if Pocket TTS lacks expressive range. Judge pacing by listening quality, first-audio latency, total turn latency and interruption behavior—not a strict word counter.
 
 ## TTS and natural voice overlap (reference-tested)
 
-A read-only review of the older Project Freya / Valkyrie audio implementation found a useful reference design: one shared TTS engine with separate host voice profiles, plus a prebuffered browser mixer that permits up to two simultaneous speakers with per-host gain/pan and a limiter. Two isolated synthetic-PCM tests passed against that reference scheduler, including a headless-browser playback test. The incremental streaming path in that reference explicitly does not support overlap. These tests validate playback scheduling only; they do not mean TTS or overlap is integrated into On Air. The current On Air runtime remains text-only. See Section 8B of [handover.md](./handover.md) for exact scope and results.
+A read-only review of the older Project Freya / Valkyrie audio implementation found a useful reference design: one shared TTS engine with separate host voice profiles, plus a prebuffered browser mixer that permits up to two simultaneous speakers with per-host gain/pan and a limiter. Two isolated synthetic-PCM tests passed against that reference scheduler, including a headless-browser playback test. The incremental streaming path in that reference explicitly does not support overlap. These tests validate playback scheduling only; they do not mean multi-host overlap is integrated into On Air. A separate single-turn Pocket TTS preview now works locally, but the full live Trio remains unimplemented. See Sections 8B and 8D of [handover.md](./handover.md) for exact scope and results.
 
 The intended On Air direction is occasional, Director-approved two-host overlap for natural interjections, with one active speaker as the default and a hard maximum of two. Keep the 32-word target optional and judge real pacing by listening quality.
 
-## TTS direction
+## TTS direction and spoken preview
 
-The first candidate to benchmark for expressive podcast delivery is Fun-CosyVoice3 0.5B. Pocket TTS is the CPU fallback if its voice quality is expressive enough; Qwen3-TTS 0.6B is a secondary comparison. No TTS model is installed or integrated yet, and no upstream latency claim is treated as an On Air benchmark. See Section 8C of [handover.md](./handover.md) for the shortlist and GPU-memory constraints.
+Pocket TTS 4.0.1 is now installed in an isolated CPU-only sidecar and powers a one-turn spoken-preview path in Live conversation. The built-in voice mapping is Freya/Anna, Silmeria/Eve and Lenneth/Marius; these are initial samples for user audition, not approved production voice choices. The sidecar uses PyTorch CPU wheels, is constrained to 2 CPUs / 2 GiB RAM, and has no GPU assignment. A live Gemma-generated Freya turn was synthesized, stored beside its transcript, fetched as a valid WAV, played through the WebUI by a backend command, and its full-utterance caption cleared at natural playback end.
+
+The backend development adapter can command the WebUI audio player and caption state (Play, Pause, Stop, Show/Hide caption) and observes actual playback/caption telemetry. It is enabled in the local Compose environment only; it defaults off without `VALKYRIE_DEV_ADAPTER=true`. This is a preview/test control surface, not the Trio/Director runtime.
+
+Pocket TTS is the first local preview candidate, not a locked production choice. Listen to the three samples and actual Freya turn for expressiveness, pronunciation, pacing and character fit. Benchmark Fun-CosyVoice3 0.5B separately if Pocket TTS lacks the needed expressive range; Qwen3-TTS 0.6B remains a secondary comparison. No GPU TTS model should be co-loaded with Gemma on the 8 GB card without a verified serialized lifecycle. See Section 8D of [handover.md](./handover.md) for local metrics, container details, control routes and observed results.
 
 ## Planned text polish
 
@@ -53,7 +57,7 @@ Local Ollama API: http://127.0.0.1:11435
 
 ## Important status distinction
 
-The WebUI includes Overview, Live conversation, Model Lab, Episode topic, and Runtime control. Topic persistence, the Director input inbox, Stop Trio safe-state latch, and authoritative inference-model load/unload controls are implemented. Model switching unloads the prior model first; Model Lab unloads any resident inference model before its test and verifies it is unloaded afterward. Model Lab and lifecycle operations are serialized, and actual Ollama loaded state is verified. The shared conversation core, active Director, Trio Start and live persona-card loading remain future work. TTS is not configured yet.
+The WebUI includes Overview, Live conversation, Model Lab, Episode topic, and Runtime control. Topic persistence, the Director input inbox, Stop Trio safe-state latch, and authoritative inference-model load/unload controls are implemented. Model switching unloads the prior model first; Model Lab unloads any resident inference model before its test and verifies it is unloaded afterward. Model Lab and lifecycle operations are serialized, and actual Ollama loaded state is verified. The shared conversation core, active Director, Trio Start and live persona-card loading remain future work. Pocket TTS is available for the isolated single-turn spoken preview only; full live-Trio TTS integration, word-timed captions and multi-host overlap are not implemented.
 
 ## Handoff and development workflow
 
