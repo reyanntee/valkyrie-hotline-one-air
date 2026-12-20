@@ -4,7 +4,7 @@
 **Project:** Valkyrie Hotline — On Air  
 **Repository:** https://github.com/reyanntee/valkyrie-hotline-one-air  
 **Current phase:** Foundation and authoritative inference controls complete; `gemma4:e4b` selected; development WebUI adapter and one-turn Gemma + Pocket TTS spoken-preview path implemented and live-tested; three persona-card drafts remain unapproved; the full conversation core/Director/Trio is still not implemented  
-**Next task:** Review persona drafts v1–v3 with the user, then continue the shared conversation core and lightweight Director. Audition the local Pocket TTS voice samples and decide whether its voice character is adequate for preview use; compare CosyVoice3 only if expressiveness warrants it. Keep preview separate from the eventual live Trio. Replies should be natural, with 32 words as an optional pacing reference—not a hard ceiling.
+**Next task:** Add authoritative TTS model Load/Unload controls to Runtime Control and the backend (Pocket TTS currently auto-loads at sidecar startup). Then have the user audition the local Pocket TTS voice samples and review persona drafts v1–v3, followed by the shared conversation core and lightweight Director. Keep preview separate from the eventual live Trio. Replies should be natural, with 32 words as an optional pacing reference—not a hard ceiling.
 
 > **This file is the single source of truth for session handoffs.** At the end of each work session, update or replace this file with the latest verified state. A new chat should need only a short prompt telling it to read this file and continue. Do not create competing handoff documents unless there is a specific reason.
 
@@ -540,6 +540,7 @@ The project now has a separate `pocket-tts` container:
 - A persistent named cache volume, internal-only port 8001, no host port binding.
 - Dockerfile pins `torch==2.14.1+cpu` from the PyTorch CPU wheel index and `tokenizers==0.23.3`. The CPU pin avoids installing CUDA libraries; tokenizer pin is necessary because Pocket TTS 4.0.1 calls an API absent in tokenizers 1.0.0.
 - An import-time guard refuses a CUDA-enabled PyTorch build.
+- The TTS model and voice states are currently loaded automatically when the sidecar starts. The Runtime Control page reports TTS health/device, but does **not yet** expose authoritative TTS model Load/Unload actions or backend load/unload endpoints. This is a known gap against the desired WebUI-owned lifecycle and should be addressed in a focused next change.
 
 This was important: the first container image attempt with the current PyPI torch dependency would have pulled NVIDIA CUDA runtime libraries. That build was stopped before deployment; the final image explicitly uses the CPU wheel. The first sidecar start with tokenizers 1.0.0 hit `Tokenizer.get_vocab_size`; the image was rebuilt with 0.23.3 and then started healthy. Current container logs show model ready at 24 kHz and the three role mappings.
 
@@ -566,7 +567,7 @@ Routes:
 - `POST /api/dev/ui/heartbeat` — send playback position/duration and caption state.
 - `POST /api/dev/ui/ack` — acknowledge command result.
 
-The WebUI polls for backend commands, sends playback/caption telemetry and acknowledges completed or failed actions. The dev panel is hidden unless the adapter reports enabled. Audio autoplay remains subject to browser permission/user gesture; the normal embedded audio player remains available even when backend remote Play is blocked.
+The WebUI polls for backend commands, sends playback/caption telemetry and acknowledges completed or failed actions. The dev panel is hidden unless the adapter reports enabled. The existing `POST /api/trio/stop` safe-state route also queues a development `stop` command when a browser client is connected and returns `preview_stop_queued`; the safety latch still succeeds if no browser client is present. Audio autoplay remains subject to browser permission/user gesture; the normal embedded audio player remains available even when backend remote Play is blocked.
 
 ### Actual live turn and observed backend control
 
@@ -587,15 +588,16 @@ The browser page was opened at `http://127.0.0.1:18780` and connected to the dev
 ### QA and final observed runtime
 
 - `python -m py_compile app.py dev_adapter.py tts\\tts_service.py` and compilation of every `tests/test_*.py` passed.
-- `python -m unittest discover -s tests -p 'test_*.py' -v` passed **28/28**: 9 adapter unit tests, 4 model-lifecycle tests, 5 preview/adapter API tests, and 10 rewrite-mechanism tests.
+- `python -m unittest discover -s tests -p 'test_*.py' -v` passed **29/29**: 9 adapter unit tests, 4 model-lifecycle tests, 6 preview/adapter API tests (including the Trio safe-stop → browser Stop dispatch), and 10 rewrite-mechanism tests.
 - `docker compose config --quiet` passed.
 - Extracted inline WebUI JavaScript passed `node --check`.
 - Live preview endpoint succeeded; transcript and WAV endpoints were fetched and verified; backend caption and Play commands were delivered and acknowledged.
+- Deployed stop check after rebuilding only the harness: with the WebUI client connected, backend `POST /api/trio/stop` returned `preview_stop_queued=true`; the page acknowledged `stopped`, telemetry returned playback to `idle`, and the caption was hidden.
 - TTS container reports CPU-only `torch 2.14.1+cpu`, `torch.version.cuda is None`, and `torch.cuda.is_available() is False`.
-- Final observed containers: harness healthy, Pocket TTS healthy, Ollama healthy. Ollama was not rebuilt or restarted. Only the On Air harness and new TTS sidecar were built/recreated; no other project containers were disturbed.
+- Final observed containers: harness healthy, Pocket TTS healthy, Ollama healthy. The harness alone was rebuilt/recreated for the latest stop-route change. Ollama and Pocket TTS were not rebuilt or restarted during that final deployment; no other project containers were disturbed.
 - During live preview playback, Gemma 4 E4B was the only model in Ollama `/api/ps`, with a five-minute keep-alive. At the later final status check that keep-alive had expired and `loaded_models` was empty; no alternate base model was resident. TTS remained CPU-only and did not claim or use the GPU.
-- The browser's final adapter snapshot retained `playback=ended`, `position_ms=duration_ms=9840`, and `caption.visible=false`. Its 8-second heartbeat then expired, so `client_connected=false` at the final health check; opening/refreshing the WebUI registers a new page client.
-- Trio and Director remain stopped; `stop_latched=true`. No persona draft was activated.
+- The natural-end browser snapshot retained `playback=ended`, `position_ms=duration_ms=9840`, and `caption.visible=false`. A subsequent page connection exercised the new deployed stop route; the final adapter snapshot is `playback=idle`, caption hidden, `last_ack=stopped`, and browser client connected.
+- Final `/api/status`: no inference model loaded (the five-minute Gemma keep-alive had expired); TTS `ready` on `cpu`; Trio and Director stopped; `stop_latched=true`. No persona draft was activated.
 
 ### What this does and does not prove
 
