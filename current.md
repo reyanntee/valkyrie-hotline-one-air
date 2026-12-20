@@ -55,7 +55,7 @@ All three WAV files returned HTTP 200 and passed RIFF/WAVE validation. TTS synth
 - Local audience question/chat, donation, Super Chat and raid events are supported; authenticated Twitch/YouTube ingestion and moderation are not connected.
 - TTS still auto-loads with the sidecar; authoritative TTS Load/Unload controls are pending.
 - Browser-level gapless playback and subjective voice quality/accent/character fit are not verified. The assistant cannot hear the user's speakers.
-- Read `handover.md` for full architecture, reference audits, historical tests and the latest Section 8H audition record.
+- Read `REPRODUCE.md` to recreate the tested stack on another machine without committing model weights; read `handover.md` for full architecture, reference audits, historical tests and the latest Section 8H audition record.
 
 ## Next
 

@@ -1,0 +1,107 @@
+name: valkyrie-hotline-on-air
+services:
+  personality-harness:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: valkyrie-hotline-harness:bootstrap
+    container_name: valkyrie-hotline-on-air-harness
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:18780:8000"
+    environment:
+      VALKYRIE_DATA_DIR: /app/data
+      VALKYRIE_INFERENCE_ADAPTER: ollama
+      VALKYRIE_INFERENCE_URL: http://ollama:11434
+      VALKYRIE_INFERENCE_MODEL: gemma4:e4b
+      VALKYRIE_TTS_URL: http://pocket-tts:8001
+      VALKYRIE_DEV_ADAPTER: "true"
+    volumes:
+      - ./data:/app/data
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    mem_limit: 512m
+    memswap_limit: 1g
+    cpus: 1.0
+    pids_limit: 64
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: local
+      options:
+        max-size: "5m"
+        max-file: "3"
+
+  pocket-tts:
+    build:
+      context: ./tts
+      dockerfile: Dockerfile.tts
+    image: valkyrie-pocket-tts:0.1
+    container_name: valkyrie-hotline-on-air-tts
+    restart: unless-stopped
+    environment:
+      POCKET_TTS_HOST: 0.0.0.0
+      POCKET_TTS_PORT: "8001"
+      POCKET_TTS_THREADS: "2"
+      HF_HOME: /models/huggingface
+      OMP_NUM_THREADS: "2"
+      MKL_NUM_THREADS: "2"
+    volumes:
+      - pocket-tts-cache:/models/huggingface
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    mem_limit: 2g
+    memswap_limit: 3g
+    cpus: 2.0
+    pids_limit: 128
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3).read()"]
+      interval: 30s
+      timeout: 5s
+      start_period: 90s
+      retries: 3
+    logging:
+      driver: local
+      options:
+        max-size: "5m"
+        max-file: "3"
+
+  ollama:
+    image: ollama/ollama:0.40.24
+    container_name: valkyrie-hotline-on-air-ollama
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:11435:11434"
+    environment:
+      OLLAMA_HOST: "0.0.0.0:11434"
+      OLLAMA_NO_CLOUD: "true"
+      OLLAMA_MODELS: /root/.ollama/models
+    volumes:
+      - ./models/ollama:/root/.ollama
+    gpus: all
+    mem_limit: 12g
+    memswap_limit: 16g
+    cpus: 6.0
+    pids_limit: 256
+    healthcheck:
+      test: ["CMD-SHELL", "ollama list >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      start_period: 15s
+      retries: 3
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  pocket-tts-cache:

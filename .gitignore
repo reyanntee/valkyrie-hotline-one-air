@@ -1,0 +1,33 @@
+# Local runtime state and generated speech
+/data/
+*.wav
+*.wav.tmp
+
+# Ollama model store, generated identity keys and model weights
+/models/
+**/models/
+id_ed25519
+id_ed25519.pub
+*.pem
+*.key
+
+# Local Hugging Face / model caches
+.cache/
+huggingface/
+hf_cache/
+
+# Secrets and machine-specific overrides
+.env
+.env.*
+!.env.example
+secrets/
+*.secret
+
+# Python caches and virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Local-only snapshots
+github-handover-copy-*.md

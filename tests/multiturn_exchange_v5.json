@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "experiment_id": "persona-shared-history-multiturn-v5",
+  "title": "Five-turn shared-history conversation with refined commentary personas v2",
+  "created_on": "2026-12-20",
+  "persona_cards_file": "../personas/host_personas_v2.json",
+  "persona_version": "valkyrie-hotline-on-air-host-personas-v2",
+  "design": {
+    "generated_turns_per_model": 5,
+    "speaker_sequence": [
+      "Freya",
+      "Silmeria",
+      "Lenneth",
+      "Freya",
+      "Silmeria"
+    ],
+    "persona_application": "The runner replaces the active system identity card before each speaker generation. Only that speaker's card is active. Previous generated output remains in full shared history as an unlabelled assistant message; speaker identity is recorded separately.",
+    "paired_inputs": "This deliberately repeats the v4 episode, speaker sequence, cues, model, and sampling settings. The principal change is the refined v2 persona and delivery guidance. Results are compared descriptively with v4; sampling remains stochastic.",
+    "scenario_focus": "Test whether revised voices remain distinct while using shorter everyday spoken commentary and better separating supported facts from interpretation.",
+    "constraints": "Same fictional Harborview station conversion scenario as v4. Survey percentages describe stated preferences, not a confirmed consensus. No approved budget or timetable exists, accessibility review remains pending, and no final plan has been selected."
+  },
+  "settings": {
+    "context_tokens": 4096,
+    "batch_tokens": 64,
+    "output_tokens": 96,
+    "temperature": 0.8,
+    "top_p": 0.9,
+    "repeat_penalty": 1.05,
+    "thinking": false,
+    "keep_alive_during_exchange": "10m",
+    "keep_alive_on_final_turn": 0
+  },
+  "models_execution_order": [
+    "gemma4:e4b"
+  ],
+  "episode": {
+    "title": "The old station's new life",
+    "background_notes": "Fictional test scenario; do not present this as a real-world report. Harborview is considering converting its closed 1920s railway station into a public culture hub. The station's exterior is locally protected. A survey of 240 residents found that 61% prioritized spaces for local artists and workshops, 24% prioritized interactive digital installations, and 15% prioritized a café or retail space. The proposal mentions a reading room, exhibition space, artist workshops, and a multipurpose hall. No budget or opening timetable has been approved. An accessibility design review is still pending. The city has not selected a final plan."
+  },
+  "turns": [
+    {
+      "turn": 1,
+      "speaker": "Freya",
+      "cue": "Your active speaker is Freya. Open naturally with a distinct reaction to Harborview's proposal. Add one useful perspective or implication, not a summary of all the notes. Speak in one or two short sentences."
+    },
+    {
+      "turn": 2,
+      "speaker": "Silmeria",
+      "cue": "Your active speaker is Silmeria. Respond to Freya's actual point. Bring in a practical design or trade-off perspective and, where useful, offer a gently wry counterpoint. Do not repeat the survey percentages unless they help your point."
+    },
+    {
+      "turn": 3,
+      "speaker": "Lenneth",
+      "cue": "Your active speaker is Lenneth. React to the actual exchange with a composed, humane perspective. Bring in the building's heritage or the needs of the people who will use it. Keep the survey results distinct from the final plan, which has not been selected."
+    },
+    {
+      "turn": 4,
+      "speaker": "Freya",
+      "cue": "Your active speaker is Freya. Continue from what Silmeria and Lenneth actually said. Add a fresh, wider cultural or strategic angle without making up funding, attendance, demand, or a timetable."
+    },
+    {
+      "turn": 5,
+      "speaker": "Silmeria",
+      "cue": "Your active speaker is Silmeria. Make a useful callback to something genuinely said earlier, add one clear practical thought, and leave a natural opening for the others. Preserve that budget, timetable, accessibility review, and final plan remain unresolved."
+    }
+  ]
+}

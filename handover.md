@@ -913,7 +913,7 @@ Repository: `reyanntee/valkyrie-hotline-one-air`, private, default branch `main`
 
 This handover is the central continuation document. Keep it updated at the end of every session. Update `current.md` only as a short status/next-step summary pointing back here. Keep repository README accurate, but do not duplicate the full handoff there.
 
-The latest local implementation and model artifacts are not automatically synchronized to GitHub. The local seven-case fixture, PowerShell runner, persona-aware five-turn runner, persona drafts v1–v3, v2/v3/v4/v5/v6 fixtures, and persona scorecards are local project files; raw run JSON/CSV and Model Lab runtime data remain local and are not committed. If syncing source is requested, inspect repository state first and commit source/config/docs deliberately. Never commit model weights, runtime data, secrets, or temporary test output.
+The source/configuration, persona drafts, test fixtures, test runners, scorecards and rebuild instructions are now included in the GitHub source checkpoint. `REPRODUCE.md` documents model download sources/tags, recorded digests, package/image pins, local directories, generation options and rebuild/verification commands. Model weights, the Ollama identity keypair, runtime data, generated audio, secrets, caches and temporary test output remain excluded. Never commit model weights, runtime data, secrets, or temporary test output.
 
 ## 12. Minimal prompt for the next chat
 

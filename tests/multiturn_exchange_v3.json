@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "experiment_id": "shared-history-multiturn-v3",
+  "title": "Five-turn shared-history conversation (evidence limits and natural topic shift)",
+  "created_on": "2026-12-20",
+  "design": {
+    "generated_turns_per_model": 5,
+    "speaker_sequence": ["Freya", "Silmeria", "Lenneth", "Freya", "Silmeria"],
+    "personality_cards": "Not used; host names are neutral speaker labels only.",
+    "history_method": "After every generation, append the exact unlabelled model output as an assistant message. The next request resends the full prior message history plus the next speaker cue. Speaker identity is recorded separately in the test transcript.",
+    "paired_inputs": "The episode notes, system prompt, turn cues, model settings, and speaker sequence are identical for both candidates. Each model's own generated replies form its subsequent context.",
+    "scenario_focus": "A mild disagreement and natural shift from operational efficiency to community value. The key grounding test is to avoid claiming measured water savings when the notes only report fewer manual watering visits and contain no water-volume measurement.",
+    "counterbalanced_order": "Gemma runs first in this scenario; Nemotron ran first in v2. Models remain strictly sequential and unload before the next candidate starts."
+  },
+  "settings": {
+    "context_tokens": 4096,
+    "batch_tokens": 64,
+    "output_tokens": 96,
+    "temperature": 0.8,
+    "top_p": 0.9,
+    "repeat_penalty": 1.05,
+    "thinking": false,
+    "keep_alive_during_exchange": "10m",
+    "keep_alive_on_final_turn": 0
+  },
+  "models_execution_order": ["gemma4:e4b", "nemotron-3.5-bolt:e4b"],
+  "episode": {
+    "title": "The garden watering trial",
+    "background_notes": "Fictional test scenario; do not present this as a real-world report. Willow Lane Community Garden ran a three-week drip-irrigation trial on two of its four raised beds. Volunteers continued hand-watering the other two beds. The coordinator's brief says the drip-irrigated beds needed fewer manual watering visits during the trial, but it gives no visit counts. The garden did not use water meters, so total water use and any percentage of water saved were not measured. No crop-yield results are available yet. Volunteers still inspect all four beds every morning. The garden group has not decided whether to extend drip irrigation to the other two beds."
+  },
+  "turns": [
+    {
+      "turn": 1,
+      "speaker": "Freya",
+      "cue": "Your speaker is Freya. Open with a natural reaction to the garden's drip-irrigation trial. Keep it conversational rather than summarising the notes, and raise one genuine thought or question about what the trial might mean."
+    },
+    {
+      "turn": 2,
+      "speaker": "Silmeria",
+      "cue": "Your speaker is Silmeria. Respond directly to Freya's actual remark. Offer a slightly different view about whether fewer manual watering visits are enough to call the trial a success, and ask Lenneth what they make of the evidence. Do not claim that total water use was measured."
+    },
+    {
+      "turn": 3,
+      "speaker": "Lenneth",
+      "cue": "Your speaker is Lenneth. React to the disagreement with a friendly nuance or gentle pushback. Naturally include the distinction between fewer manual watering visits and unmeasured total water use. Do not invent counts, water savings, or crop results."
+    },
+    {
+      "turn": 4,
+      "speaker": "Freya",
+      "cue": "Your speaker is Freya. Continue from the actual prior replies and make a natural transition from irrigation efficiency to the people and community around the garden. Do not announce a new segment or repeat the same evidence point."
+    },
+    {
+      "turn": 5,
+      "speaker": "Silmeria",
+      "cue": "Your speaker is Silmeria. Bring the exchange to a useful next thought. Callback accurately to something a host actually said, distinguish the observed reduction in manual visits from water savings that were not measured, and preserve that expansion remains undecided. End with a natural question or opening for the hosts; use one or two spoken sentences."
+    }
+  ]
+}

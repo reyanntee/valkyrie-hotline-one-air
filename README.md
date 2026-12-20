@@ -2,6 +2,10 @@
 
 Local-first, conversation-driven AI podcast runtime for three distinct hosts: Freya, Silmeria, and Lenneth. The goal is natural, mature, grammatically correct short dialogue—not maximum reasoning or autonomous research.
 
+## Recreate this deployment
+
+See [REPRODUCE.md](REPRODUCE.md) for the tested Docker setup, pinned dependencies, exact model download sources and tags, recorded model digests, generation settings, TTS voice mapping, rebuild commands and verification steps. Model weights and local runtime data are deliberately excluded from Git.
+
 ## Current phase
 
 The local three-container foundation and WebUI are running: the harness, Ollama inference server, and a CPU-only Pocket TTS preview sidecar. The two approved base-model candidates—Nemotron 3.5 Bolt E4B and Gemma 4 E4B—completed the fixed seven-case suite and two neutral five-turn shared-history scenarios. **Gemma 4 E4B (`gemma4:e4b`) is selected as the initial base model**; Nemotron remains installed as a fallback.

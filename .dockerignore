@@ -1,0 +1,11 @@
+data/
+.git/
+__pycache__/
+*.pyc
+models/
+personas/
+tests/
+__pycache__/
+.cache/
+venv/
+.venv/

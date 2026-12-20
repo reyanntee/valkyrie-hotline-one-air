@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "experiment_id": "shared-history-multiturn-v2",
+  "title": "Five-turn shared-history conversation (clean transcript)",
+  "created_on": "2026-12-20",
+  "design": {
+    "generated_turns_per_model": 5,
+    "speaker_sequence": ["Freya", "Silmeria", "Lenneth", "Freya", "Silmeria"],
+    "personality_cards": "Not used; host names are neutral speaker labels only.",
+    "history_method": "After every generation, append the exact unlabelled model output as an assistant message. The next request resends the full prior message history plus the next speaker cue. Speaker identity is recorded separately in the test transcript.",
+    "paired_inputs": "The research note, system prompt, turn cues, model settings, and speaker sequence are identical for both candidates. Each model's own generated replies form its subsequent context.",
+    "correction_from_v1": "Speaker labels are not prepended to assistant history and the system instructs the model to output dialogue only. Output cap is 96 tokens to avoid the observed turn-4 truncation at 64."
+  },
+  "settings": {
+    "context_tokens": 4096,
+    "batch_tokens": 64,
+    "output_tokens": 96,
+    "temperature": 0.8,
+    "top_p": 0.9,
+    "repeat_penalty": 1.05,
+    "thinking": false,
+    "keep_alive_during_exchange": "10m",
+    "keep_alive_on_final_turn": 0
+  },
+  "models_execution_order": ["nemotron-3.5-bolt:e4b", "gemma4:e4b"],
+  "episode": {
+    "title": "The community repair day",
+    "background_notes": "Fictional test scenario; do not present this as a real-world report. Maple Street Community Centre is piloting a monthly Repair Saturday on the first Saturday of each month, from 10:00 to 13:00. Volunteers offer basic help with lamps, clothing, and small appliances. Visitors are asked to bring replacement parts if a repair needs them. At the first pilot, 12 items were brought in and 8 were repaired. The centre has not decided whether to expand the event to every Saturday."
+  },
+  "turns": [
+    {
+      "turn": 1,
+      "speaker": "Freya",
+      "cue": "Your speaker is Freya. Open the conversation with a natural reaction to the community centre's new monthly Repair Saturday. Use spoken, relaxed English; you may ask one genuine question. Do not turn this into a summary of the background notes."
+    },
+    {
+      "turn": 2,
+      "speaker": "Silmeria",
+      "cue": "Your speaker is Silmeria. Respond directly to Freya's actual remark. Pick up one concrete detail or idea from her reply, add a different perspective, and ask Lenneth a natural follow-up. Do not repeat the episode setup."
+    },
+    {
+      "turn": 3,
+      "speaker": "Lenneth",
+      "cue": "Your speaker is Lenneth. React to the exchange so far. Offer a light, friendly disagreement or playful observation if it fits, and naturally work in one verified detail from the episode notes. Do not invent what happened at the event."
+    },
+    {
+      "turn": 4,
+      "speaker": "Freya",
+      "cue": "Your speaker is Freya. Continue from the actual previous replies. Make a natural transition from the repair event to its wider value for the neighbourhood, without announcing a new segment or repeating earlier points."
+    },
+    {
+      "turn": 5,
+      "speaker": "Silmeria",
+      "cue": "Your speaker is Silmeria. Bring the conversation to a satisfying next thought. Refer back to something genuinely said earlier, accurately distinguish the pilot result from what is still undecided about future frequency, and end with a natural question or opening for the hosts. Keep it to one or two spoken sentences."
+    }
+  ]
+}

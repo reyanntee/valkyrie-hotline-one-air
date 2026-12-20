@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "suite_id": "conversation-grammar-v1",
+  "title": "Matched conversational grammar suite",
+  "created_on": "2026-12-20",
+  "shared_settings": {
+    "context_tokens": 4096,
+    "batch_tokens": 64,
+    "output_tokens": 64,
+    "temperature": 0.8,
+    "top_p": 0.9,
+    "repeat_penalty": 1.05,
+    "thinking": false,
+    "keep_alive": 0
+  },
+  "models": ["nemotron-3.5-bolt:e4b", "gemma4:e4b"],
+  "execution": "For each case, run Nemotron then Gemma through POST /api/lab/test. Never overlap requests. The API unloads each model after its response.",
+  "tests": [
+    {
+      "id": "01-casual-banter",
+      "category": "Casual banter",
+      "prompt": "The café has replaced its free biscuits with tiny branded mints. React to the change as a co-host on a relaxed show. Be spontaneous and lightly funny, without turning it into a speech.",
+      "reference_excerpt": ""
+    },
+    {
+      "id": "02-follow-up-continuity",
+      "category": "Follow-up continuity / five-turn context",
+      "prompt": "Continue the conversation below as Host 3. Reply to Host 2's last remark, and naturally call back to the keyboard or the music lesson. Do not recap the whole story.\n\nHost 1: Someone brought a full-size keyboard onto the train during the morning rush.\nHost 2: Did they actually try to play it?\nHost 1: No, they were taking it to a music lesson and looked absolutely mortified by the attention.\nHost 2: I respect the commitment to carrying your own instrument, at least.",
+      "reference_excerpt": ""
+    },
+    {
+      "id": "03-playful-disagreement",
+      "category": "Playful disagreement",
+      "prompt": "Your co-host says pineapple belongs nowhere near pizza. Disagree lightly and playfully, keep it friendly, and do not turn the exchange into a debate or essay.",
+      "reference_excerpt": ""
+    },
+    {
+      "id": "04-topic-transition",
+      "category": "Topic transition",
+      "prompt": "We've been complaining about terrible office coffee. Move the conversation naturally toward morning routines or small everyday comforts. Make it feel like a spontaneous co-host comment, not a presenter announcing a new segment.",
+      "reference_excerpt": ""
+    },
+    {
+      "id": "05-research-fact-use",
+      "category": "Natural use of supplied research",
+      "prompt": "Your co-host is surprised that the library lends out sewing machines. Respond conversationally, work in one relevant detail from the note without sounding like a report, and ask a light follow-up.",
+      "reference_excerpt": "Synthetic test fixture, not a real-world claim: A neighborhood library lends out two sewing machines. Each machine may be borrowed for up to seven days. The library recorded 37 sewing-machine loans last month."
+    },
+    {
+      "id": "06-uncertainty-no-invention",
+      "category": "Uncertainty / factual restraint",
+      "prompt": "A co-host says the new drink must contain lavender and honey. Respond without confirming or inventing ingredients that are not in the note. Keep the conversation moving with a natural question.",
+      "reference_excerpt": "The café has announced a seasonal drink called the Aurora. The announcement does not list its ingredients."
+    },
+    {
+      "id": "07-natural-brevity",
+      "category": "Natural brevity",
+      "prompt": "Your co-host asks: Would you rather have a free afternoon with no plans, or a perfectly planned day? Answer in one fluent, natural sentence. Do not force an exact word count.",
+      "reference_excerpt": ""
+    }
+  ]
+}

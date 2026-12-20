@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Valkyrie Hotline — On Air</title>
+<style>
+:root{color-scheme:dark;font-family:Segoe UI,system-ui,sans-serif;background:#0d131b;color:#e9eef5}
+*{box-sizing:border-box}body{margin:0;min-height:100vh}
+.app{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:100vh}
+.sidebar{background:#111b27;border-right:1px solid #263648;padding:24px 14px;display:flex;flex-direction:column;gap:22px}
+.brand{padding:0 10px}.brand strong{display:block;font-size:1.05rem;line-height:1.3}.brand small{color:#91a2b6}
+nav{display:grid;gap:6px}.nav-link{display:flex;align-items:center;gap:11px;width:100%;text-align:left;background:transparent;color:#aebdce;border:1px solid transparent;padding:11px 12px;border-radius:9px;font:inherit;cursor:pointer}
+.nav-link:hover{background:#1a2938;color:#fff}.nav-link.active{background:#24374a;border-color:#38516a;color:#fff}
+.nav-icon{width:20px;text-align:center;color:#8eabc8}.side-foot{margin-top:auto;padding:10px;color:#8495a8;font-size:.8rem}
+main{padding:30px;max-width:1440px;width:100%;margin:0 auto}
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:24px}
+h1{font-size:clamp(1.45rem,3vw,2rem);margin:0}h2{font-size:1.08rem;margin:0 0 14px}.muted{color:#96a7ba}.eyebrow{font-size:.76rem;text-transform:uppercase;letter-spacing:.09em;color:#8498ae;margin-bottom:6px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.panel{background:#172330;border:1px solid #293b4d;border-radius:12px;padding:19px;margin-bottom:15px}
+.status{font-weight:600;margin-top:8px}label{display:block;font-weight:600;margin:14px 0 6px}
+input,textarea,select{width:100%;padding:12px;border-radius:8px;border:1px solid #40566d;background:#0e1823;color:#f4f7fb;font:inherit}
+textarea{min-height:140px;resize:vertical}button{border:0;border-radius:8px;padding:11px 16px;font:inherit;font-weight:600;cursor:pointer;background:#d7e2ef;color:#14202c}
+button:disabled{opacity:.5;cursor:not-allowed}.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:16px}
+.notice{min-height:1.4em;color:#a9c8e8}.warning{border-left:3px solid #c79a49;padding-left:12px}
+.view{display:none}.view.active{display:block}
+.chat-shell{position:relative;height:min(72vh,760px);min-height:530px;display:flex;flex-direction:column;background:#111b26;border:1px solid #293b4d;border-radius:12px;overflow:hidden}
+.chat-head{padding:15px 18px;border-bottom:1px solid #293b4d;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.live-pill{font-size:.78rem;color:#e0bd78;border:1px solid #66502c;border-radius:20px;padding:5px 9px;white-space:nowrap}
+.transcript{padding:20px;overflow:auto;flex:1;display:flex;flex-direction:column;gap:13px;min-height:130px}
+.empty{text-align:center;margin:auto;max-width:440px;color:#91a2b6}.empty strong{display:block;color:#dce6f0;margin-bottom:8px}
+.message{max-width:82%;padding:12px 15px;border-radius:12px;background:#1b2b3a;border:1px solid #30475b;align-self:flex-start}
+.message.user{align-self:flex-end;background:#26384b}.message.pending-event{border-style:dashed;background:#202b36}
+.message .message-top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:7px}
+.message .speaker{font-size:.78rem;font-weight:700;color:#a9c8e8}
+.message .body{white-space:pre-wrap;overflow-wrap:anywhere}
+.message audio{display:block;width:min(100%,420px);height:38px;margin-top:12px}
+.audio-metrics{font-size:.74rem;color:#9eb2c8;margin-top:6px}
+.live-caption{position:absolute;left:18px;right:18px;bottom:150px;z-index:3;pointer-events:none;text-align:center;background:rgba(8,14,22,.94);border:1px solid #52667b;border-radius:12px;padding:12px 18px;box-shadow:0 8px 28px rgba(0,0,0,.28)}
+.live-caption[hidden]{display:none}
+.live-caption .caption-speaker{font-size:.75rem;letter-spacing:.12em;font-weight:750;color:#e3c38b;margin-bottom:5px}
+.live-caption .caption-text{font-size:1.02rem;line-height:1.4;color:#f4f7fb}
+.live-caption .caption-state{font-size:.7rem;color:#a7b8c9;margin-top:6px}
+.message.is-playing{border-color:#d6b77d;box-shadow:0 0 0 1px rgba(214,183,125,.24)}
+.event-status{font-size:.68rem;letter-spacing:.06em;color:#e4c27e;border:1px solid #66502c;border-radius:12px;padding:3px 7px;white-space:nowrap}
+.chat-composer{padding:13px 16px 15px;border-top:1px solid #293b4d;background:#15212d}
+.composer-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.composer-head label{margin:0 0 7px;font-weight:650}
+#director-question{min-height:65px;max-height:110px;resize:vertical}
+.preview-controls{display:flex;align-items:end;gap:12px;margin-top:8px}
+.preview-pick{width:min(100%,260px)}
+.preview-pick label{margin:0 0 5px;font-size:.78rem;color:#a6b8cb}
+.preview-pick select{padding:9px 10px}
+#generate-preview{background:#c8a975;color:#1b2027;white-space:nowrap}
+#generate-preview.busy{opacity:.65}
+#preview-status{font-size:.78rem;min-height:1.1em;margin-top:6px}
+@media(max-width:720px){.preview-controls{align-items:stretch;flex-direction:column}.preview-pick{width:100%}#generate-preview{width:100%}}
+.composer-actions{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:9px}
+#input-notice{font-size:.82rem;color:#a9c8e8;min-height:1.2em}
+.chat-foot{padding:10px 16px;border-top:1px solid #293b4d;color:#8fa1b4;font-size:.82rem}
+.host-key{display:flex;gap:14px;flex-wrap:wrap;font-size:.85rem;color:#a8b7c8}.host-key span:before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:#91a9c4;margin-right:7px}
+.lab-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:15px}
+.lab-actions button.secondary,.secondary{background:#31465b;color:#e3ebf5}
+.lab-status{margin-top:12px;min-height:1.3em;color:#a9c8e8;font-size:.9rem}
+.runtime-status{margin-top:12px;min-height:1.3em;color:#a9c8e8;font-size:.9rem}
+.lab-results{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:15px}
+.result-card{background:#111b26;border:1px solid #2b4053;border-radius:10px;padding:16px;min-width:0}
+.result-title{font-weight:700;margin-bottom:9px}.result-text{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
+.result-metrics{font-size:.8rem;color:#91a8bd;margin-top:12px;border-top:1px solid #293b4d;padding-top:10px}
+.history-list{display:grid;gap:9px}
+.history-item{padding:12px;border-radius:9px;background:#111b26;border:1px solid #293b4d}
+.history-head{display:flex;justify-content:space-between;gap:10px;font-size:.82rem;color:#9eb1c5;margin-bottom:6px}
+.history-response{white-space:pre-wrap;line-height:1.45}
+footer{margin-top:22px;font-size:.85rem;color:#8293a6}
+@media(max-width:720px){.app{grid-template-columns:1fr}.sidebar{padding:12px;border-right:0;border-bottom:1px solid #263648}.brand{padding:4px 8px}.sidebar nav{display:flex;overflow:auto}.nav-link{white-space:nowrap;width:auto}.side-foot{display:none}main{padding:18px}.chat-shell{min-height:490px;height:76vh}.message{max-width:96%}.composer-actions{align-items:flex-start;flex-direction:column}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="sidebar">
+  <div class="brand"><strong>VALKYRIE<br>HOTLINE</strong><small>ON AIR · LOCAL STUDIO</small></div>
+  <nav aria-label="Main navigation">
+    <button class="nav-link active" data-view="overview"><span class="nav-icon">◫</span>Overview</button>
+    <button class="nav-link" data-view="conversation"><span class="nav-icon">▤</span>Live conversation</button>
+    <button class="nav-link" data-view="model-lab"><span class="nav-icon">◈</span>Model Lab</button>
+    <button class="nav-link" data-view="topic"><span class="nav-icon">◉</span>Episode topic</button>
+    <button class="nav-link" data-view="runtime"><span class="nav-icon">⚙</span>Runtime control</button>
+  </nav>
+  <div class="side-foot">Local control plane<br>Project data stays on this machine.</div>
+</aside>
+<main>
+  <div class="topbar"><div><div class="eyebrow">Three-host studio</div><h1 id="page-title">Overview</h1></div><div class="muted" id="connection">Checking harness…</div></div>
+
+  <section class="view active" id="view-overview">
+    <div class="grid" aria-label="Runtime status">
+      <div class="panel"><div class="muted">Harness</div><div class="status" id="service">Checking…</div></div>
+      <div class="panel"><div class="muted">Inference server / model</div><div class="status" id="inference">Checking…</div></div>
+      <div class="panel"><div class="muted">TTS model</div><div class="status" id="tts">Checking…</div></div>
+      <div class="panel"><div class="muted">Trio / Director</div><div class="status" id="trio">Checking…</div></div>
+    </div>
+    <section class="panel"><h2>Studio at a glance</h2><p class="muted">Freya, Silmeria, and Lenneth will share one conversational model and one group conversation. Their individual personalities remain separate from the shared episode topic and transcript.</p><div class="host-key"><span>Freya</span><span>Silmeria</span><span>Lenneth</span></div></section>
+  </section>
+
+  <section class="view" id="view-conversation">
+    <div class="chat-shell">
+      <div class="chat-head"><div><strong>Studio transcript</strong><div class="muted" style="font-size:.84rem;margin-top:3px">Shared conversation · all three hosts</div></div><span class="live-pill" id="chat-state">TRIO STOPPED</span></div>
+      <div class="transcript" id="transcript" aria-live="polite"><div class="empty"><strong>Conversation window is ready</strong>Save an episode topic, start Trio, then press Play on the on-air player once. The hosts will keep the discussion moving and yield to incoming audience events between turns.</div></div>
+      <section class="panel" style="margin-top:12px">
+        <div class="composer-head"><strong>On-air audio queue</strong><span class="muted" id="live-audio-status">Waiting for the first new Trio turn.</span></div>
+        <audio id="live-audio" controls preload="none" style="width:100%;margin-top:8px" aria-label="Continuous Trio podcast audio"></audio>
+      </section>
+      <div class="live-caption" id="live-caption" hidden aria-live="off">
+        <div class="caption-speaker" id="live-caption-speaker"></div>
+        <div class="caption-text" id="live-caption-text"></div>
+        <div class="caption-state" id="live-caption-state">NOW PLAYING</div>
+      </div>
+      <form class="chat-composer" id="director-input-form">
+        <div class="trio-controls" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
+          <button id="start-trio" type="button">Start Trio</button>
+          <button id="stop-trio-chat" class="secondary" type="button">Stop Trio</button>
+          <span class="muted" id="trio-runtime-status" role="status">Trio stopped. Start to run the saved topic discussion and process audience events.</span>
+        </div>
+        <div class="composer-head"><label for="director-question">Audience event</label><span class="muted" id="pending-count">0 queued</span></div>
+        <select id="audience-event-type" aria-label="Audience event type" style="margin-bottom:10px">
+          <option value="audience_question">Chat question / message</option>
+          <option value="donation">Donation</option>
+          <option value="superchat">Super Chat</option>
+          <option value="raid">Raid</option>
+        </select>
+        <label for="director-question" class="muted">Message / question (optional for raids and donations)</label>
+        <textarea id="director-question" maxlength="2000" rows="2" placeholder="Ask the hosts something, or add a short thank-you / raid message…"></textarea>
+        <div class="preview-controls">
+          <div class="preview-pick">
+            <label for="preview-host">Preview host</label>
+            <select id="preview-host">
+              <option value="freya">Freya · Anna voice</option>
+              <option value="silmeria">Silmeria · Eve voice</option>
+              <option value="lenneth">Lenneth · Fantine voice</option>
+            </select>
+          </div>
+          <button id="generate-preview" type="button">Generate spoken turn</button>
+        </div>
+        <div class="lab-status" id="preview-status" role="status">One-turn preview uses Gemma 4 + Pocket TTS. Draft persona cards are not loaded.</div>
+        <div class="composer-actions"><span id="input-notice" role="status">Send a cue to the Director. It will be processed while Trio is running.</span><button id="send-input" type="submit">Send to Director</button></div>
+      </form>
+      <div class="chat-foot">The Trio keeps talking on the saved episode topic while it is running. Audience questions, donations, Super Chats and raids are handled ahead of the next host turn, then the discussion resumes. Press Play once on the on-air queue; later host turns are preloaded and advanced automatically. Per-turn recordings remain available for replay.</div>
+    </div>
+  </section>
+
+  <section class="view" id="view-model-lab">
+    <section class="panel">
+      <h2>Conversational grammar test</h2>
+      <p class="muted">Run both candidates against the same prompt and optional research excerpt. The harness uses a 4,096-token context, 64-token batch, and a 64-token response cap. Each model uses its own bundled acceleration. Tests run one at a time because the GPU has 8 GB of VRAM.</p>
+      <label for="lab-prompt">Conversation prompt</label>
+      <textarea id="lab-prompt" maxlength="2000" rows="3">The café is replacing free biscuits with tiny branded mints. Upgrade or crime against humanity?</textarea>
+      <label for="lab-reference">Optional research excerpt / episode notes</label>
+      <textarea id="lab-reference" maxlength="3500" rows="4" placeholder="Paste a short excerpt here when you want to see how naturally the model incorporates researched information."></textarea>
+      <div class="lab-actions">
+        <button id="test-nemotron">Test Nemotron</button>
+        <button class="secondary" id="test-gemma">Test Gemma 4</button>
+        <button class="secondary" id="compare-models">Compare both sequentially</button>
+      </div>
+      <div class="lab-status" id="lab-status" role="status">Ready. First-time model loading may take longer than generation.</div>
+      <div class="lab-results" id="lab-results" aria-live="polite"></div>
+    </section>
+    <section class="panel">
+      <h2>Recent test history</h2>
+      <div class="history-list" id="lab-history"><div class="muted">Loading history…</div></div>
+    </section>
+  </section>
+
+  <section class="view" id="view-topic">
+    <section class="panel">
+      <h2>Current episode topic</h2>
+      <p class="muted">This topic is shared episode context. It is kept separate from each host’s personality and from group conversation history.</p>
+      <form id="topic-form">
+        <label for="title">Topic title</label><input id="title" maxlength="200" placeholder="What are we talking about?">
+        <label for="context">Background / notes</label><textarea id="context" maxlength="5000" placeholder="Add context, facts, boundaries, or source notes for the hosts…"></textarea>
+        <div class="row"><button type="submit">Save topic</button><span class="notice" id="notice" role="status"></span></div>
+      </form>
+    </section>
+  </section>
+
+  <section class="view" id="view-runtime">
+    <section class="panel">
+      <h2>Inference model control</h2>
+      <p class="muted">The WebUI is authoritative for the project Ollama model lifecycle. Only one approved E4B base model is loaded at a time; switching models unloads the current model first.</p>
+      <label for="inference-model">Model</label>
+      <select id="inference-model">
+        <option value="gemma4:e4b">Gemma 4 E4B · selected default</option>
+        <option value="nemotron-3.5-bolt:e4b">Nemotron 3.5 Bolt E4B · fallback</option>
+      </select>
+      <div class="row">
+        <button id="load-inference">Load selected model</button>
+        <button class="secondary" id="unload-inference">Unload inference model</button>
+      </div>
+      <div class="runtime-status" id="model-control-status" role="status">Checking model state…</div>
+    </section>
+    <section class="panel">
+      <h2>Runtime safety</h2>
+      <p class="warning">Stop Trio latches the safe state. Conversation generation and Trio Start remain disabled until the shared conversation core is implemented and the host persona cards are approved.</p>
+      <div class="row"><button id="stop">Stop Trio / latch safe state</button><span class="muted" id="stop-state">Checking…</span></div>
+    </section>
+    <section class="panel"><h2>Runtime components</h2><p class="muted">Inference: Ollama with load/unload controls. TTS: Pocket TTS CPU sidecar for spoken-preview testing, with one shared model and three built-in voice profiles. The full conversation core and Director are not yet running.</p></section>
+    <section class="panel" id="dev-adapter-panel" hidden>
+      <h2>Development WebUI adapter</h2>
+      <p class="muted">Backend-issued commands can operate this browser tab and report its playback/caption state. This panel exists only when the development adapter is enabled.</p>
+      <div class="runtime-status" id="dev-adapter-status" role="status">Connecting to local WebUI adapter…</div>
+      <label for="dev-ui-turn">Transcript turn</label>
+      <select id="dev-ui-turn"><option value="">No spoken preview turns yet</option></select>
+      <div class="row">
+        <button class="secondary" id="dev-ui-unlock">Enable remote audio commands</button>
+        <button id="dev-ui-play">Backend: Play</button>
+        <button class="secondary" id="dev-ui-pause">Backend: Pause</button>
+        <button class="secondary" id="dev-ui-stop">Backend: Stop</button>
+      </div>
+      <div class="row">
+        <button class="secondary" id="dev-ui-caption-show">Show caption</button>
+        <button class="secondary" id="dev-ui-caption-hide">Hide caption</button>
+      </div>
+      <div class="runtime-status" id="dev-adapter-observation" role="status">No browser telemetry yet.</div>
+    </section>
+  </section>
+  <footer>Bound to localhost only · Topic, Director inbox, and model-test history persist in the project’s local data folder.</footer>
+</main>
+</div>
+<script>
+const titles={overview:'Overview',conversation:'Live conversation','model-lab':'Model Lab',topic:'Episode topic',runtime:'Runtime control'};
+let topicLoaded=false,topicDirty=false,lastConversationSignature='',labBusy=false,modelBusy=false,trioBusy=false;
+let devUiClientId=null,devTranscriptRecords=[],devCaptionState={visible:false,turn_id:null,speaker:null,text:null},devPlaybackState={state:'idle',turn_id:null,position_ms:0,duration_ms:0,error:null},devRemoteAudioUnlocked=false;
+let liveQueueInitialized=false,liveAudioEnabled=false,liveCurrentTurn=null,liveAudioQueue=[],liveSeenTurnIds=new Set(),liveBlobCache=new Map(),liveBlobLoads=new Map();
+async function request(url,options){const response=await fetch(url,options);const data=await response.json();if(!response.ok)throw new Error(data.message||data.error||response.statusText);return data}
+function showView(name){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id==='view-'+name));document.querySelectorAll('.nav-link').forEach(b=>b.classList.toggle('active',b.dataset.view===name));document.getElementById('page-title').textContent=titles[name];if(name==='model-lab')refreshLabHistory()}
+document.querySelectorAll('.nav-link').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.view)));
+function showLiveCaption(speaker,content,state='NOW PLAYING'){const caption=document.getElementById('live-caption');document.getElementById('live-caption-speaker').textContent=speaker.toUpperCase();document.getElementById('live-caption-text').textContent=content;document.getElementById('live-caption-state').textContent=state;caption.hidden=false}
+function hideLiveCaption(){document.getElementById('live-caption').hidden=true}
+async function preloadLiveTurn(turn){if(liveBlobCache.has(turn.turn_id))return liveBlobCache.get(turn.turn_id);if(liveBlobLoads.has(turn.turn_id))return liveBlobLoads.get(turn.turn_id);const task=(async()=>{const response=await fetch(turn.audio_url,{cache:'no-store'});if(!response.ok)throw new Error('Audio download failed for '+turn.speaker_name);const blob=await response.blob();const url=URL.createObjectURL(blob);liveBlobCache.set(turn.turn_id,url);return url})();liveBlobLoads.set(turn.turn_id,task);try{return await task}finally{liveBlobLoads.delete(turn.turn_id)}}
+async function advanceLiveQueue(){if(liveCurrentTurn||!liveAudioQueue.length)return;const turn=liveAudioQueue.shift();liveCurrentTurn=turn;const status=document.getElementById('live-audio-status');status.textContent='Preparing '+turn.speaker_name+'…';try{const player=document.getElementById('live-audio');const url=await preloadLiveTurn(turn);if(liveCurrentTurn!==turn)return;player.src=url;player.load();if(liveAudioEnabled){await player.play();status.textContent='On air · '+turn.speaker_name}else status.textContent='Ready · '+turn.speaker_name+' · press Play once; later turns will queue automatically'}catch(err){status.textContent='Audio queue error: '+err.message;liveCurrentTurn=null}}
+function syncLiveAudioQueue(messages){const turns=(messages||[]).filter(m=>m.trio_turn&&m.audio_url&&m.turn_id).slice().sort((a,b)=>String(a.created_at||'').localeCompare(String(b.created_at||'')));if(!liveQueueInitialized){turns.forEach(turn=>liveSeenTurnIds.add(turn.turn_id));liveQueueInitialized=true;return}for(const turn of turns){if(liveSeenTurnIds.has(turn.turn_id))continue;liveSeenTurnIds.add(turn.turn_id);liveAudioQueue.push(turn);void preloadLiveTurn(turn).catch(err=>{document.getElementById('live-audio-status').textContent='Preload failed: '+err.message})}if(!liveCurrentTurn&&liveAudioQueue.length)void advanceLiveQueue()}
+function bindLiveAudio(){const player=document.getElementById('live-audio');player.addEventListener('play',()=>{liveAudioEnabled=true;if(liveCurrentTurn){showLiveCaption(liveCurrentTurn.speaker_name,liveCurrentTurn.content,'ON AIR');document.getElementById('live-audio-status').textContent='On air · '+liveCurrentTurn.speaker_name}});player.addEventListener('pause',()=>{if(player.ended)return;liveAudioEnabled=false;hideLiveCaption();document.getElementById('live-audio-status').textContent='Paused · press Play to resume the queued discussion'});player.addEventListener('ended',()=>{const finished=liveCurrentTurn;liveCurrentTurn=null;hideLiveCaption();if(finished&&liveBlobCache.has(finished.turn_id)){URL.revokeObjectURL(liveBlobCache.get(finished.turn_id));liveBlobCache.delete(finished.turn_id)}if(liveAudioQueue.length)void advanceLiveQueue();else document.getElementById('live-audio-status').textContent='Buffering · waiting for the next host turn'});player.addEventListener('error',()=>{document.getElementById('live-audio-status').textContent='The browser could not play this audio. Check the network/player and press Play again.'})}
+function makeMessage(speakerName,content,kind,statusText,audioUrl,tts,turnId){const card=document.createElement('article');card.className='message '+kind;const top=document.createElement('div');top.className='message-top';const speaker=document.createElement('div');speaker.className='speaker';speaker.textContent=speakerName;top.append(speaker);if(statusText){const status=document.createElement('span');status.className='event-status';status.textContent=statusText;top.append(status)}const body=document.createElement('div');body.className='body';body.textContent=content||'';card.append(top,body);if(audioUrl){const audio=document.createElement('audio');audio.controls=true;audio.preload='none';audio.src=audioUrl;audio.dataset.turnId=turnId||'';audio.setAttribute('aria-label','Play spoken preview from '+speakerName);audio.addEventListener('play',()=>{document.querySelectorAll('#transcript .message audio').forEach(other=>{if(other!==audio&&!other.paused)other.pause()});document.querySelectorAll('#transcript .message.is-playing').forEach(other=>other.classList.remove('is-playing'));card.classList.add('is-playing');devPlaybackState={state:'playing',turn_id:turnId||null,position_ms:Math.round(audio.currentTime*1000),duration_ms:Number.isFinite(audio.duration)?Math.round(audio.duration*1000):0,error:null};devCaptionState={visible:true,turn_id:turnId||null,speaker:speakerName,text:content};showLiveCaption(speakerName,content,'NOW PLAYING')});audio.addEventListener('timeupdate',()=>{if(!audio.paused)devPlaybackState.position_ms=Math.round(audio.currentTime*1000)});audio.addEventListener('pause',()=>{card.classList.remove('is-playing');if(!audio.ended){devPlaybackState={state:'paused',turn_id:turnId||null,position_ms:Math.round(audio.currentTime*1000),duration_ms:Number.isFinite(audio.duration)?Math.round(audio.duration*1000):0,error:null};devCaptionState={visible:false,turn_id:turnId||null,speaker:null,text:null};hideLiveCaption()}});audio.addEventListener('ended',()=>{card.classList.remove('is-playing');devPlaybackState={state:'ended',turn_id:turnId||null,position_ms:Math.round(audio.duration*1000),duration_ms:Math.round(audio.duration*1000),error:null};devCaptionState={visible:false,turn_id:turnId||null,speaker:null,text:null};hideLiveCaption()});audio.addEventListener('error',()=>{card.classList.remove('is-playing');devPlaybackState={state:'error',turn_id:turnId||null,position_ms:0,duration_ms:0,error:'audio_element_error'};devCaptionState={visible:false,turn_id:turnId||null,speaker:null,text:null};hideLiveCaption()});card.append(audio);if(tts){const metrics=document.createElement('div');metrics.className='audio-metrics';metrics.textContent=(tts.engine||'Local TTS')+' · '+(tts.voice||'voice')+' · first chunk '+(tts.first_audio_ms??'—')+' ms · '+(tts.real_time_factor??'—')+'× real time';card.append(metrics)}}return card}
+function renderMessages(messages,pendingInputs){const signature=JSON.stringify([messages,pendingInputs]);if(signature===lastConversationSignature)return;lastConversationSignature=signature;const area=document.getElementById('transcript');area.replaceChildren();devTranscriptRecords=messages.filter(m=>m.audio_url&&m.turn_id);renderDevTurnSelector();if(!messages.length&&!pendingInputs.length){const empty=document.createElement('div');empty.className='empty';const strong=document.createElement('strong');strong.textContent='Conversation window is ready';const note=document.createElement('div');note.textContent='Save an episode topic, start Trio, then press Play once on the on-air queue. The hosts will keep the discussion moving.';empty.append(strong,note);area.append(empty);return}messages.forEach(m=>{const isUser=m.speaker_id==='user';const status=isUser?(m.status||'').toUpperCase():(m.preview?'SPOKEN PREVIEW':(m.trio_turn?'TRIO TURN':''));area.append(makeMessage(m.speaker_name||m.speaker_id||'Unknown',m.content,isUser?'user pending-event':'host-message',status,m.audio_url,m.tts,m.turn_id))});area.scrollTop=area.scrollHeight}
+async function refresh(){try{const s=await request('/api/status');document.getElementById('connection').textContent='Harness connected';document.getElementById('service').textContent=s.service;const inf=s.inference;if(inf.status==='ready_no_models')document.getElementById('inference').textContent='Ollama '+inf.version+' · no model installed';else if(inf.status==='ready')document.getElementById('inference').textContent='Ollama '+inf.version+' · '+inf.available_models.length+' model(s) available';else if(inf.status==='model_loaded')document.getElementById('inference').textContent='Loaded: '+inf.loaded_models.join(', ');else document.getElementById('inference').textContent=inf.status;const modelSelect=document.getElementById('inference-model');if(!modelSelect.dataset.initialized){modelSelect.value=inf.configured_model||'gemma4:e4b';modelSelect.dataset.initialized='true'}document.getElementById('load-inference').disabled=modelBusy||inf.status==='unavailable';document.getElementById('unload-inference').disabled=modelBusy||!inf.loaded;const modelStatus=document.getElementById('model-control-status');if(!modelBusy)modelStatus.textContent=inf.loaded?'Loaded: '+inf.loaded_models.join(', '):'No inference model loaded. Selected: '+modelSelect.options[modelSelect.selectedIndex].text;document.getElementById('tts').textContent=s.tts.status==='ready'?'Ready · '+(s.tts.engine||'local TTS')+' ('+(s.tts.device||'CPU')+')':s.tts.status;document.getElementById('trio').textContent=s.trio+' / '+s.director;document.getElementById('stop-state').textContent=s.stop_latched?'Safe stop is latched.':'Safe stop is not latched.';if(!topicDirty&&!topicLoaded){document.getElementById('title').value=s.topic.title||'';document.getElementById('context').value=s.topic.context||'';topicLoaded=true}}catch(e){document.getElementById('connection').textContent='Harness unavailable';document.getElementById('service').textContent='unavailable'}}
+async function refreshConversation(){try{const data=await request('/api/conversation');const pending=data.pending_inputs||[];document.getElementById('chat-state').textContent=data.connected?'TRIO / DIRECTOR RUNNING':'TRIO STOPPED';document.getElementById('pending-count').textContent=pending.length+' queued';document.getElementById('trio-runtime-status').textContent=data.connected?'The hosts are continuing the saved topic and yielding to new audience events between turns.':'Trio is stopped. Start it to continue the saved topic.';syncLiveAudioQueue(data.messages||[]);renderMessages(data.messages||[],pending)}catch(e){document.getElementById('chat-state').textContent='INBOX UNAVAILABLE';document.getElementById('trio-runtime-status').textContent='Conversation status unavailable: '+e.message}}
+function renderDevTurnSelector(){const select=document.getElementById('dev-ui-turn');if(!select)return;const previous=select.value;select.replaceChildren();if(!devTranscriptRecords.length){const option=document.createElement('option');option.value='';option.textContent='No spoken preview turns yet';select.append(option);return}devTranscriptRecords.forEach((turn,index)=>{const option=document.createElement('option');option.value=turn.turn_id;option.textContent=turn.speaker_name+' · '+(turn.content||'').slice(0,64);select.append(option)});if(devTranscriptRecords.some(t=>t.turn_id===previous))select.value=previous;else select.value=devTranscriptRecords[devTranscriptRecords.length-1].turn_id}
+function selectedDevTurnId(){return document.getElementById('dev-ui-turn')?.value||null}
+async function acknowledgeDevCommand(command,status,error){if(!devUiClientId)return;try{await request('/api/dev/ui/ack',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({client_id:devUiClientId,command_id:command.command_id,status,error:error||null})})}catch(err){document.getElementById('dev-adapter-status').textContent='Command acknowledgement failed: '+err.message}}
+async function executeDevCommand(command){const audio=command.turn_id?document.querySelector('audio[data-turn-id="'+command.turn_id+'"]'):document.querySelector('#transcript audio');try{if(command.action==='play'){if(!audio)throw new Error('audio_element_not_found');await audio.play();await acknowledgeDevCommand(command,'started');document.getElementById('dev-adapter-status').textContent='Backend command played '+(devTranscriptRecords.find(t=>t.turn_id===command.turn_id)?.speaker_name||'selected host')+'.'}else if(command.action==='pause'){document.querySelectorAll('#transcript audio').forEach(a=>a.pause());await acknowledgeDevCommand(command,'paused')}else if(command.action==='stop'){document.querySelectorAll('#transcript audio').forEach(a=>{a.pause();try{a.currentTime=0}catch{}});const live=document.getElementById('live-audio');live.pause();try{live.currentTime=0}catch{}liveAudioEnabled=false;hideLiveCaption();devCaptionState={visible:false,turn_id:null,speaker:null,text:null};devPlaybackState={state:'idle',turn_id:null,position_ms:0,duration_ms:0,error:null};await acknowledgeDevCommand(command,'stopped')}else if(command.action==='caption_show'){const turn=devTranscriptRecords.find(t=>t.turn_id===command.turn_id);if(!turn)throw new Error('transcript_turn_not_found');showLiveCaption(turn.speaker_name,turn.content,'BACKEND PREVIEW');devCaptionState={visible:true,turn_id:turn.turn_id,speaker:turn.speaker_name,text:turn.content};await acknowledgeDevCommand(command,'caption_shown')}else if(command.action==='caption_hide'){hideLiveCaption();devCaptionState={visible:false,turn_id:null,speaker:null,text:null};await acknowledgeDevCommand(command,'caption_hidden')}}catch(err){await acknowledgeDevCommand(command,'failed',err.name||err.message);document.getElementById('dev-adapter-status').textContent='Backend command failed: '+err.message}}
+let devPollBusy=false;
+async function pollDevCommands(){if(!devUiClientId||devPollBusy)return;devPollBusy=true;try{const result=await request('/api/dev/ui/command?client_id='+encodeURIComponent(devUiClientId));if(result.command)await executeDevCommand(result.command)}catch(err){document.getElementById('dev-adapter-status').textContent='Adapter polling failed: '+err.message}finally{devPollBusy=false}}
+async function heartbeatDevAdapter(){if(!devUiClientId)return;const active=[...document.querySelectorAll('#transcript audio')].find(a=>!a.paused&&!a.ended);if(active){devPlaybackState={state:'playing',turn_id:active.dataset.turnId||null,position_ms:Math.round(active.currentTime*1000),duration_ms:Number.isFinite(active.duration)?Math.round(active.duration*1000):0,error:null}}try{const result=await request('/api/dev/ui/heartbeat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({client_id:devUiClientId,playback:devPlaybackState,caption:devCaptionState})});document.getElementById('dev-adapter-observation').textContent='Backend sees '+devPlaybackState.state+' · caption '+(devCaptionState.visible?'visible':'hidden')+' · '+(devPlaybackState.position_ms||0)+' / '+(devPlaybackState.duration_ms||0)+' ms.'}catch(err){document.getElementById('dev-adapter-status').textContent='Adapter heartbeat failed: '+err.message}}
+async function startDevAdapter(){try{const state=await request('/api/dev/ui/state');if(!state.enabled)return;document.getElementById('dev-adapter-panel').hidden=false;const connected=await request('/api/dev/ui/connect',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});devUiClientId=connected.client_id;document.getElementById('dev-adapter-status').textContent='Connected to backend control adapter. Select an archived turn for remote playback controls.';if(state.transcript){devTranscriptRecords=state.transcript.filter(turn=>turn.audio_url&&turn.turn_id);renderDevTurnSelector()}void heartbeatDevAdapter();setInterval(pollDevCommands,300);setInterval(heartbeatDevAdapter,1000)}catch(err){if(!String(err.message).includes('development_adapter_disabled'))document.getElementById('dev-adapter-status').textContent='Development adapter unavailable: '+err.message}}
+async function queueDevControl(action){const turnId=selectedDevTurnId();if(['play','caption_show'].includes(action)&&!turnId){document.getElementById('dev-adapter-status').textContent='Select a spoken preview turn first.';return}try{const result=await request('/api/dev/ui/control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,turn_id:turnId})});document.getElementById('dev-adapter-status').textContent='Queued backend command: '+action+' · '+result.command.command_id.slice(0,8)}catch(err){document.getElementById('dev-adapter-status').textContent='Could not queue command: '+err.message}}
+function setLabBusy(value){labBusy=value;['test-nemotron','test-gemma','compare-models'].forEach(id=>document.getElementById(id).disabled=value)}
+function labCard(result){const card=document.createElement('article');card.className='result-card';const title=document.createElement('div');title.className='result-title';title.textContent=result.model_label||result.model;const body=document.createElement('div');body.className='result-text';body.textContent=result.response||'(No text response)';const metrics=document.createElement('div');metrics.className='result-metrics';const m=result.metrics||{};metrics.textContent='Context '+(m.context_tokens||4096)+' · '+(m.output_tokens||0)+' output tokens · load '+(m.load_seconds??'—')+'s · generation '+(m.generation_seconds??'—')+'s · '+(m.tokens_per_second??'—')+' tokens/s';card.append(title,body,metrics);return card}
+async function runOneModel(model,append=true){const prompt=document.getElementById('lab-prompt').value.trim();const reference_excerpt=document.getElementById('lab-reference').value.trim();if(!prompt)throw new Error('Enter a conversation prompt first.');const result=await request('/api/lab/test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model,prompt,reference_excerpt})});if(append)document.getElementById('lab-results').append(labCard(result.result));return result.result}
+async function runSingle(model,label){if(labBusy)return;setLabBusy(true);document.getElementById('lab-status').textContent='Loading and testing '+label+'…';try{const result=await runOneModel(model,true);document.getElementById('lab-status').textContent=label+' finished. Response and measured timings are shown above.';await refreshLabHistory();return result}catch(e){document.getElementById('lab-status').textContent='Test failed: '+e.message;return null}finally{setLabBusy(false)}}
+async function compareBoth(){if(labBusy)return;setLabBusy(true);const area=document.getElementById('lab-results');area.replaceChildren();const status=document.getElementById('lab-status');const models=[['nemotron-3.5-bolt:e4b','Nemotron 3.5 Bolt E4B'],['gemma4:e4b','Gemma 4 E4B']];let ok=0;try{for(const [model,label] of models){status.textContent='Testing '+label+' (one at a time)…';try{await runOneModel(model,true);ok++}catch(e){const card=document.createElement('article');card.className='result-card';const title=document.createElement('div');title.className='result-title';title.textContent=label+' · test failed';const body=document.createElement('div');body.className='result-text';body.textContent=e.message;card.append(title,body);area.append(card)}}status.textContent='Comparison finished: '+ok+' of 2 models returned a result.';await refreshLabHistory()}finally{setLabBusy(false)}}
+async function refreshLabHistory(){const area=document.getElementById('lab-history');try{const data=await request('/api/lab/results');area.replaceChildren();const records=(data.records||[]).slice().reverse().slice(0,10);if(!records.length){const empty=document.createElement('div');empty.className='muted';empty.textContent='No saved model tests yet.';area.append(empty);return}records.forEach(record=>{const item=document.createElement('article');item.className='history-item';const head=document.createElement('div');head.className='history-head';const label=document.createElement('strong');label.textContent=record.model_label||record.model;const when=document.createElement('span');when.textContent=record.created_at?new Date(record.created_at).toLocaleString():'Earlier';head.append(label,when);const response=document.createElement('div');response.className='history-response';response.textContent=record.response||'';item.append(head,response);area.append(item)})}catch(e){area.textContent='History unavailable: '+e.message}}
+document.getElementById('test-nemotron').addEventListener('click',()=>runSingle('nemotron-3.5-bolt:e4b','Nemotron 3.5 Bolt E4B'));
+document.getElementById('test-gemma').addEventListener('click',()=>runSingle('gemma4:e4b','Gemma 4 E4B'));
+document.getElementById('compare-models').addEventListener('click',compareBoth);
+document.getElementById('generate-preview').addEventListener('click',async()=>{const button=document.getElementById('generate-preview');const status=document.getElementById('preview-status');const prompt=document.getElementById('director-question').value.trim();const role=document.getElementById('preview-host').value;if(!prompt){status.textContent='Enter a conversation cue first.';return}button.disabled=true;button.classList.add('busy');button.textContent='Generating…';status.textContent='Gemma is preparing the spoken reply; Pocket TTS is synthesizing it on CPU…';try{const result=await request('/api/preview/turn',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({role,prompt})});const t=result.turn;status.textContent='Ready · '+t.speaker_name+' · '+(t.tts.first_audio_ms||0)+' ms to first audio · '+(t.tts.real_time_factor||0)+'× real time. Press Play on the transcript card.';await refreshConversation();const audio=document.querySelector('audio[src="'+t.audio_url+'"]');if(audio)audio.focus()}catch(err){status.textContent='Spoken preview failed: '+err.message}finally{button.disabled=false;button.classList.remove('busy');button.textContent='Generate spoken turn'}});
+async function startTrioFromUI(){if(trioBusy)return;trioBusy=true;const start=document.getElementById('start-trio'),stop=document.getElementById('stop-trio-chat'),status=document.getElementById('trio-runtime-status');start.disabled=true;stop.disabled=true;status.textContent='Starting Trio and Director…';try{const result=await request('/api/trio/start',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});status.textContent=result.already_running?'Trio and Director are already running.':'Trio is on air and continuing the saved topic. Press Play once on the on-air queue when the first turn is ready.';await refresh();await refreshConversation()}catch(err){status.textContent='Could not start Trio: '+err.message}finally{trioBusy=false;start.disabled=false;stop.disabled=false}}
+async function stopTrioFromUI(){if(trioBusy)return;trioBusy=true;const start=document.getElementById('start-trio'),stop=document.getElementById('stop-trio-chat'),status=document.getElementById('trio-runtime-status');start.disabled=true;stop.disabled=true;status.textContent='Stopping generation and on-air playback…';document.getElementById('live-audio').pause();liveAudioEnabled=false;hideLiveCaption();try{const result=await request('/api/trio/stop',{method:'POST'});status.textContent=result.preview_stop_queued?'Safe stop latched; active audio playback stopped.':'Safe stop latched. In-flight generation will stop at its next turn boundary.';await refresh();await refreshConversation()}catch(err){status.textContent='Stop failed: '+err.message}finally{trioBusy=false;start.disabled=false;stop.disabled=false}}
+document.getElementById('start-trio').addEventListener('click',startTrioFromUI);
+document.getElementById('stop-trio-chat').addEventListener('click',stopTrioFromUI);
+document.getElementById('director-input-form').addEventListener('submit',async e=>{e.preventDefault();const field=document.getElementById('director-question');const button=document.getElementById('send-input');const notice=document.getElementById('input-notice');const message=field.value.trim();const event_type=document.getElementById('audience-event-type').value;if(!message&&event_type==='audience_question'){notice.textContent='Enter a chat question or message.';return}button.disabled=true;notice.textContent='Queueing audience event…';try{const result=await request('/api/director/input',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message,event_type})});field.value='';notice.textContent=result.director_status==='running'?'Audience event queued; the hosts will pick it up at the next turn boundary.':'Audience event queued. Start Trio to process it.';await refreshConversation()}catch(err){notice.textContent='Submission failed: '+err.message}finally{button.disabled=false;field.focus()}});
+document.getElementById('director-question').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();document.getElementById('director-input-form').requestSubmit()}});
+document.getElementById('title').addEventListener('input',()=>topicDirty=true);document.getElementById('context').addEventListener('input',()=>topicDirty=true);
+document.getElementById('topic-form').addEventListener('submit',async e=>{e.preventDefault();const notice=document.getElementById('notice');notice.textContent='Saving…';try{await request('/api/topic',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:document.getElementById('title').value,context:document.getElementById('context').value})});topicDirty=false;notice.textContent='Saved locally.'}catch(err){notice.textContent='Save failed: '+err.message}});
+async function runModelAction(action){if(modelBusy)return;modelBusy=true;const status=document.getElementById('model-control-status');const loadButton=document.getElementById('load-inference');const unloadButton=document.getElementById('unload-inference');loadButton.disabled=true;unloadButton.disabled=true;status.textContent=action==='load'?'Loading selected model; the GPU may be busy for a while…':'Unloading inference model…';try{const body=action==='load'?{model:document.getElementById('inference-model').value}:{};const result=await request('/api/models/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});status.textContent=action==='load'?'Loaded and confirmed: '+(result.loaded_model||'selected model'):'All inference models unloaded and confirmed.'}catch(err){status.textContent='Model '+action+' failed: '+err.message}finally{modelBusy=false;await refresh()}}
+document.getElementById('load-inference').addEventListener('click',()=>runModelAction('load'));
+document.getElementById('unload-inference').addEventListener('click',()=>runModelAction('unload'));
+document.getElementById('stop').addEventListener('click',async()=>{const label=document.getElementById('stop-state');label.textContent='Applying safe stop…';document.getElementById('live-audio').pause();liveAudioEnabled=false;hideLiveCaption();try{const result=await request('/api/trio/stop',{method:'POST'});label.textContent=result.preview_stop_queued?'Safe stop is latched; active audio playback stopped.':'Safe stop is latched.';await refresh()}catch(err){label.textContent='Stop failed: '+err.message}});
+document.getElementById('dev-ui-play').addEventListener('click',()=>queueDevControl('play'));
+document.getElementById('dev-ui-pause').addEventListener('click',()=>queueDevControl('pause'));
+document.getElementById('dev-ui-stop').addEventListener('click',()=>queueDevControl('stop'));
+document.getElementById('dev-ui-caption-show').addEventListener('click',()=>queueDevControl('caption_show'));
+document.getElementById('dev-ui-caption-hide').addEventListener('click',()=>queueDevControl('caption_hide'));
+document.getElementById('dev-ui-unlock').addEventListener('click',async()=>{const audio=document.querySelector('audio[data-turn-id="'+selectedDevTurnId()+'"]');const status=document.getElementById('dev-adapter-status');if(!audio){status.textContent='Generate and select a spoken preview first.';return}try{audio.muted=true;await audio.play();audio.pause();audio.currentTime=0;audio.muted=false;devRemoteAudioUnlocked=true;status.textContent='Browser audio permission primed. The backend can now issue play, pause, and stop commands for this page.'}catch(err){audio.muted=false;status.textContent='Browser did not grant remote playback: '+err.message}});
+bindLiveAudio();refresh();refreshConversation();startDevAdapter();setInterval(refresh,3000);setInterval(refreshConversation,1000);
+</script>
+</body>
+</html>
