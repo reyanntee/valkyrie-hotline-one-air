@@ -2,55 +2,66 @@
 
 **Project:** Valkyrie Hotline — On Air  
 **Last updated:** 2026-12-21  
-**Status:** Shared Trio conversation, persistent transcript, lightweight Director, Start/Stop and per-turn Pocket TTS audio are implemented and live-tested. Three fictional listener cues produced nine spoken host turns. The refined third exchange is the best result so far (41 / 35 / 38 words) with clear callbacks and distinct perspectives, though some phrasing still needs naturalness tuning.
+**Status:** Reference audit complete; all three voices now use female-coded presets; speech-clarity processing and continuous topic conversation are deployed. The Director generates the next host's text while the current host's CPU TTS job runs, and the WebUI has an auto-advancing on-air WAV queue. A real three-host exchange completed. Browser-level gapless listening is still awaiting user audition.
 
 ## Runtime
 
 - WebUI: http://127.0.0.1:18780
 - Ollama API: http://127.0.0.1:11435
-- Project containers: harness, Ollama 0.40.24 and Pocket TTS 4.0.1 sidecar; all healthy at final observation.
+- Project containers: harness, Ollama 0.40.24 and Pocket TTS 4.0.1; all healthy at final observation.
 - Hardware: RTX 3060 8 GB, Ryzen 7 5800X, 32 GB RAM.
-- Gemma 4 E4B selected; Nemotron 3.5 Bolt E4B fallback. At final state no inference model is resident.
-- Pocket TTS runs CPU-only (PyTorch 2.14.1+cpu), two CPU threads, isolated sidecar; ready. Its model currently auto-loads at sidecar startup; Runtime Control TTS Load/Unload remains outstanding.
-- Final runtime: Trio stopped, Director stopped, stop_latched=true; Pocket TTS ready on CPU.
+- Gemma 4 E4B selected; Nemotron 3.5 Bolt E4B fallback. Gemma explicitly unloaded after the live audition; no inference model is resident.
+- Pocket TTS is CPU-only (PyTorch 2.14.1+cpu), 2 CPU threads, isolated sidecar, ready. It auto-loads on sidecar startup; authoritative TTS Load/Unload controls remain outstanding.
+- Voice map: Freya/Anna, Silmeria/Eve, Lenneth/Fantine. Speech processing: speech-clarity-v1.
+- Final state: Trio stopped, Director stopped, stop_latched=true; TTS ready on CPU.
 
-## Trio conversation implementation
+## Reference audit and architecture
 
-- Listener cues persist into data/incoming_events.json and the shared data/conversation.json transcript.
-- Director consumes events, chooses host order by explicit mention (text order), simple relevance or rotation, and asks each host to build on the previous contribution. Hosts may pass if they have nothing new.
-- One selected host is generated at a time through Gemma; each host's text is added to shared history, then synthesized with its Pocket TTS voice profile.
-- Each host turn has a separate replayable WAV and full-utterance caption. Audio is sequential; no overlap or word-timed captions.
-- Stop latches safe state and stops browser audio when a connected page accepts the command. It prevents later turns at the next inference/TTS boundary; it does not forcibly abort an in-flight Ollama HTTP request.
-- Temporary audition lenses are used; persona drafts v1–v3 remain unapproved and are not loaded.
+- Read-only reference audit covered rexann-me/valkyriehotline, Project-Freya-Formerly-Luna, and herdr.
+- HERDR provides the bounded three-role group-history/event coordination pattern; its continuous mode schedules bounded exchanges, and its stream inbox expects authenticated, verified, moderated events.
+- Project Freya provides first-PCM streaming TTS with bounded queues and cancellation. Its GroupVoiceQueue is for incoming speech/ASR ordering, not trio host turn scheduling.
+- On Air uses a smaller local pattern: one shared Gemma model, one serialized CPU TTS worker, and one-turn-ahead text generation. No HERDR services or Qwen/CUDA TTS model were added.
+- Docker source is image-baked, not bind-mounted. Harness and TTS images were rebuilt/recreated so the container source now matches the host source by SHA-256. Ollama was not restarted.
 
-## Live audition results
+## Trio conversation and audience events
 
-Fictional “market after dark” episode. No real budget, hours, schedule, traffic plan or resident opinions were assumed.
+- Director continues the saved episode topic while Trio is running.
+- Local WebUI event types: audience question/chat, donation, Super Chat and raid. They are processed at host-turn boundaries and take priority over the next continuation turn.
+- Important: these are local WebUI/API event submissions, not yet real Twitch/YouTube integrations. No authenticated chat/donation/raid connector is deployed.
+- One host speaks at a time. The next host's text is generated while the current host's TTS synthesis runs; Pocket TTS itself remains single-flight.
+- A single On-air audio player preloads new WAVs and auto-advances after one user-initiated Play. Per-turn players remain available for replay. This is full-WAV look-ahead, not true chunk-streamed TTS.
+- Stop latches safe state and stops browser audio when a connected page accepts the command. In-flight Ollama requests stop at the next boundary, not by forced HTTP cancellation.
+- Temporary audition lenses remain in use; persona drafts v1–v3 remain unapproved and unloaded.
 
-| Exchange | Host order | Words per turn | Result |
-|---|---|---:|---|
-| Opening | Freya → Silmeria → Lenneth | 64 / 59 / 64 | Good perspective changes, but too long and somewhat formal |
-| Directed follow-up | Silmeria → Lenneth → Freya | 75 / 63 / 51 | Strong callbacks, but still wordy and occasionally abstract |
-| Refined prompt | Lenneth → Freya → Silmeria | 41 / 35 / 38 | Better pace, clear turn-to-turn links, concrete noise concern; some awkward wording remains |
+## Live audition and measured timing
 
-The third exchange's listener cue mentioned Lenneth before Freya and Silmeria; Director followed that order. Its three WAVs:
-- Lenneth / Marius: http://127.0.0.1:18780/api/preview/audio/3f17991b0a284d7fb3d88741a1ebf53c.wav
-- Freya / Anna: http://127.0.0.1:18780/api/preview/audio/68c8d685ffe24b7e94b422ffc636505a.wav
-- Silmeria / Eve: http://127.0.0.1:18780/api/preview/audio/468344f0220c4f88adc9dbff5f73da03.wav
+The fictional “market after dark” topic was used; no real budget, hours, schedule, traffic plan or resident opinions were assumed.
 
-Pocket TTS first-audio latency for these clips was 420 / 281 / 274 ms; real-time factor 1.188 / 1.181 / 1.233. User listening is still required to assess voice character and pronunciation. A fresh WebUI page may need one gesture via “Enable remote audio commands” before remote Play; the native audio player is always available.
+Three previous exchanges (nine host turns) remain in handover section 8E. The latest post-deployment live exchange generated Silmeria → Lenneth → Freya, with Eve → Fantine → Anna. All three WAV endpoints returned HTTP 200 with valid RIFF headers.
 
-## QA
+| Metric | Mean across latest three turns |
+|---|---:|
+| Text completion → TTS request start | 6.65 s |
+| Text completion → full WAV ready | 17.31 s |
+| TTS synthesis time | 10.65 s |
+| Spoken audio duration | 14.11 s |
+| TTS real-time factor | 1.334× |
+| First PCM chunk | 299 ms |
 
-- python -m unittest discover -s tests -p 'test_*.py' -v: 42/42 passed.
-- Python compilation, docker compose config --quiet, and inline WebUI JS node --check: passed.
-- Live tests confirmed three listener events consumed and nine host WAVs persisted.
-- All three containers healthy; no unrelated containers touched. Gemma was unloaded at the end.
+The 6.65 s request-start average includes time queued behind the previous serialized TTS job. The 17.31 s audio-ready average includes that queue wait plus full WAV synthesis. Gemma's first request wall time was 45.18 s due to cold model/runner loading; subsequent host requests took 1.80 s and 1.56 s. Timing supports useful playback headroom, but does not prove a gapless browser handoff or subjective voice quality.
+
+## QA and deployment
+
+- Python compilation and inline WebUI JavaScript node --check: passed.
+- docker compose config --quiet: passed.
+- python -m unittest discover -s tests -p 'test_*.py' -v: **47/47 passed**, including the look-ahead concurrency regression and event-priority tests.
+- All three containers healthy. Only harness and Pocket TTS were rebuilt/recreated; Ollama stayed running; no unrelated containers were touched.
+- Gemma unloaded and /api/ps empty. Trio/Director stopped with safe-stop latch set.
 
 ## Next
 
-Ask the user to audition the three host clips. Review/approve persona cards before production activation. Continue focused naturalness tuning of phrases such as “activation” and “being plopped with vendors”. Add authoritative TTS model Load/Unload APIs and Runtime Control buttons. Keep 25–40 words as soft pacing guidance, not a cap, and do not add overlap until sequential exchanges sound natural.
+The user needs to play the On-air audio queue once and listen to all three voices and the transitions. Browser audio requires an initial user gesture; actual no-gap playback and perceived clarity are not yet accepted. Next improvements should be based on listening feedback. Real platform event ingestion/moderation remains separate work. Add authoritative TTS Load/Unload controls when next working on Runtime Control.
 
-Read **[handover.md](./handover.md)** for the full verified details, event transcripts, metrics, architecture and limitations. It remains the single source of truth.
+Read **[handover.md](./handover.md)** for full references, event transcripts, metrics, Docker details, architecture and limitations. It remains the single source of truth.
 
 **SOP:** STOP → DIAGNOSE → EDIT → SAVE → QA → RUN → OBSERVE → REPEAT.
