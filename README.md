@@ -32,13 +32,17 @@ The 32-word figure is an optional pacing reference, not a hard ceiling or pass/f
 
 Two isolated same-model rewrite experiments were completed as diagnostics. Free-paraphrase v1 could add an unsupported detail. Extractive-only v2 prevented new/reordered words but still removed a distinct accessibility point from a Lenneth reply. Neither version is planned for mandatory runtime use. See `tests/rewrite_mechanism_scorecard_v1_v2.md` for the findings.
 
-Next: review and approve the host cards, build the shared conversation loop and lightweight Director, then add TTS once text generation and turn-taking are stable. Judge pacing with real voices by listening quality, time-to-first-audio, total turn latency and interruption behavior—not a strict word counter.
+Next: review and approve the host cards, build the shared conversation loop and lightweight Director, then add TTS once text generation and turn-taking are stable. The initial local TTS shortlist is Fun-CosyVoice3 0.5B (expressive-control candidate), Pocket TTS (CPU fallback), and Qwen3-TTS 0.6B (secondary comparison); upstream latency claims still need local measurement. Judge pacing with real voices by listening quality, time-to-first-audio, total turn latency and interruption behavior—not a strict word counter.
 
 ## TTS and natural voice overlap (reference-tested)
 
 A read-only review of the older Project Freya / Valkyrie audio implementation found a useful reference design: one shared TTS engine with separate host voice profiles, plus a prebuffered browser mixer that permits up to two simultaneous speakers with per-host gain/pan and a limiter. Two isolated synthetic-PCM tests passed against that reference scheduler, including a headless-browser playback test. The incremental streaming path in that reference explicitly does not support overlap. These tests validate playback scheduling only; they do not mean TTS or overlap is integrated into On Air. The current On Air runtime remains text-only. See Section 8B of [handover.md](./handover.md) for exact scope and results.
 
 The intended On Air direction is occasional, Director-approved two-host overlap for natural interjections, with one active speaker as the default and a hard maximum of two. Keep the 32-word target optional and judge real pacing by listening quality.
+
+## TTS direction
+
+The first candidate to benchmark for expressive podcast delivery is Fun-CosyVoice3 0.5B. Pocket TTS is the CPU fallback if its voice quality is expressive enough; Qwen3-TTS 0.6B is a secondary comparison. No TTS model is installed or integrated yet, and no upstream latency claim is treated as an On Air benchmark. See Section 8C of [handover.md](./handover.md) for the shortlist and GPU-memory constraints.
 
 ## Planned text polish
 
@@ -49,7 +53,7 @@ Local Ollama API: http://127.0.0.1:11435
 
 ## Important status distinction
 
-The WebUI includes Overview, Live conversation, Model Lab, Episode topic, and Runtime control. Topic persistence, the Director input inbox, and Stop Trio safe-state latch work. The shared conversation core, active Director, Trio Start, live persona-card loading, authoritative model lifecycle controls, TTS, and text polish are still future implementation work.
+The WebUI includes Overview, Live conversation, Model Lab, Episode topic, and Runtime control. Topic persistence, the Director input inbox, Stop Trio safe-state latch, and authoritative inference-model load/unload controls are implemented. Model switching unloads the prior model first, Model Lab is serialized with lifecycle actions, and actual Ollama loaded state is verified. The shared conversation core, active Director, Trio Start and live persona-card loading remain future work. TTS is not configured yet.
 
 ## Handoff and development workflow
 
