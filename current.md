@@ -17,7 +17,7 @@
 - Rewrite v1 (free paraphrase) could add an unsupported detail; rewrite v2 (extractive-only) could still remove a distinct point. Both are diagnostic experiments only; do not add a mandatory rewrite just to meet a word count.
 - Detailed experiment review: tests/rewrite_mechanism_scorecard_v1_v2.md. Local runner/tests and raw JSON/CSV remain on the Windows machine and are not committed.
 - Topic persistence, Director inbox input, and Stop Trio safe-state latch are implemented.
-- **Implemented:** authoritative inference load/unload controls, one-model switching, Model Lab/lifecycle serialization, verified actual Ollama state.
+- **Implemented:** authoritative inference load/unload controls, one-model switching, Model Lab/lifecycle serialization, pre/post unload isolation for Model Lab, and verified actual Ollama state.
 - **Still not implemented:** shared conversation core, Director consumption/routing, Trio Start, live persona-card loading, and TTS.
 
 ## TTS overlap reference test result
