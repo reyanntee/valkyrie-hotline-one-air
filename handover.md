@@ -3,8 +3,8 @@
 **Last updated:** 2026-12-21  
 **Project:** Valkyrie Hotline — On Air  
 **Repository:** https://github.com/reyanntee/valkyrie-hotline-one-air  
-**Current phase:** Foundation and authoritative inference controls complete; `gemma4:e4b` selected; development WebUI adapter and one-turn Gemma + Pocket TTS spoken-preview path implemented and live-tested; three persona-card drafts remain unapproved; the full conversation core/Director/Trio is still not implemented  
-**Next task:** Add authoritative TTS model Load/Unload controls to Runtime Control and the backend (Pocket TTS currently auto-loads at sidecar startup). Then have the user audition the local Pocket TTS voice samples and review persona drafts v1–v3, followed by the shared conversation core and lightweight Director. Keep preview separate from the eventual live Trio. Replies should be natural, with 32 words as an optional pacing reference—not a hard ceiling.
+**Current phase:** Shared Trio conversation core, persisted group transcript, lightweight Director and Start/Stop lifecycle implemented and live-tested with three actual multi-turn listener cues. Gemma 4 E4B remains the selected base; Pocket TTS 4.0.1 supplies per-host spoken clips on CPU. Prompt refinement improved natural pacing in the third audition exchange; host persona-card drafts remain unapproved.  
+**Next task:** Have the user audition the three-host clips and assess voice character/pronunciation through their speakers. Review persona drafts v1–v3 before any production integration. Continue focused dialogue refinement (especially awkward phrasing / abstract wording), and add authoritative TTS Load/Unload controls to Runtime Control. Do not introduce overlap or extra infrastructure until the sequential Trio sounds natural. Replies should be natural, with 25–40 words as a soft pacing hint—not a hard ceiling.
 
 > **This file is the single source of truth for session handoffs.** At the end of each work session, update or replace this file with the latest verified state. A new chat should need only a short prompt telling it to read this file and continue. Do not create competing handoff documents unless there is a specific reason.
 
@@ -65,7 +65,7 @@ Three project containers are running:
 - `SOP.md` — mandatory implementation SOP
 - `handover.md` — local synchronized copy of this handover document
 - `personas/host_personas_v1.json`, `personas/host_personas_v2.json`, `personas/host_personas_v3.json` — original adaptation, plain-language/evidence refinement, and strict spoken-commentary refinement; all are drafts, not approved or connected to the live runtime
-- `data/topic.json`, `data/runtime.json`, `data/incoming_events.json`, `data/model_lab.json`, `data/preview_turns.json`, and generated WAV files under `data/audio/`
+- `data/topic.json`, `data/runtime.json`, `data/incoming_events.json`, `data/conversation.json`, `data/model_lab.json`, `data/preview_turns.json`, and generated WAV files under `data/audio/`
 - `tests/conversation_suite_v1.json` — fixed seven-case matched prompt fixture
 - `tests/run_conversation_suite.ps1` — sequential Model Lab runner with unload checks and named-case continuation
 - `tests/scorecard_v1.md` — qualitative first-pass evaluation
@@ -76,7 +76,7 @@ Three project containers are running:
 - `tests/multiturn_exchange_v5.json` — same scenario/cues/settings with persona v2 and softer spoken-length/evidence rules
 - `tests/multiturn_exchange_v6.json` — same scenario/cues/settings with persona v3 and a 32-word hard-limit instruction
 - `tests/run_multiturn_comparison.py` — standard-library sequential runner with per-turn metrics and unload verification
-- `tests/run_rewrite_experiment.py`, `tests/test_rewrite_mechanism.py`, `tests/test_model_lifecycle.py`, `tests/test_dev_adapter.py`, and `tests/test_preview_and_dev_adapter.py` — isolated rewrite diagnostics, model lifecycle tests, and development adapter / preview API tests; no mandatory rewrite stage is integrated into runtime
+- `tests/run_rewrite_experiment.py`, `tests/test_rewrite_mechanism.py`, `tests/test_model_lifecycle.py`, `tests/test_dev_adapter.py`, `tests/test_preview_and_dev_adapter.py`, and `tests/test_conversation_runtime.py` — isolated rewrite diagnostics, lifecycle tests, development adapter/API tests, and shared-history/Director/Start/Stop tests; no mandatory rewrite stage is integrated into runtime
 - `tests/rewrite_mechanism_scorecard_v1_v2.md` — manual assessment and measured results for free-paraphrase v1 and extractive-only v2
 - `tests/multiturn_scorecard_template.md`, `tests/multiturn_scorecard_v2.md`, `tests/multiturn_scorecard_v3.md`, `tests/multiturn_scorecard_v4_persona.md`, and `tests/multiturn_scorecard_v6_persona.md` — shared rubric, neutral comparisons, and persona-guided evaluation
 - `data/conversation_suite_v1_results_complete_20261220.json` — local machine-readable seven-case results
@@ -106,22 +106,23 @@ Open **http://127.0.0.1:18780**. Vertical menu:
 - Model Lab allows only the two chosen model tags and shares `MODEL_OPERATION_LOCK` with inference load/unload operations, preventing concurrent GPU model operations. It also unloads and verifies a clean inference state before and after each Model Lab test.
 - Model Lab sets `keep_alive: 0`, so the test model unloads after a request.
 - Runtime Control exposes the configured default (`gemma4:e4b`) and the approved Nemotron fallback; load/unload is verified against Ollama `/api/ps`.
-- **Single-turn spoken preview:** Live conversation can generate one Gemma reply for a selected host, synthesize that exact text with the shared Pocket TTS CPU model, persist the text and WAV together, and show an audio player in the transcript. The full utterance is shown as an on-air caption while the audio plays and hidden at pause/end.
-- **Development WebUI adapter:** When `VALKYRIE_DEV_ADAPTER=true`, the backend can enqueue Play, Pause, Stop, Show caption and Hide caption commands for the registered local browser. The page reports playback position, duration, caption state and command acknowledgements. The queue is bounded and client-scoped.
-- Development controls are enabled in the local Compose configuration only. The app defaults the adapter off when the environment variable is absent. The WebUI and service remain bound to localhost; the TTS container is internal-only.
+- **Shared Trio conversation core:** listener events persist to both the Director inbox and a common conversation transcript. Host turns are written back to that shared history, with speaker identity preserved in context and each role's spoken text left unlabelled.
+- **Lightweight Director:** consumes pending listener cues; selects host order by explicit mention (in text order), simple cue relevance or balanced rotation; asks one host at a time to respond to the cue / preceding co-host point; and lets a host pass with `[[PASS]]` when it has nothing new. Up to three candidate host turns are considered per listener event.
+- **Trio Start/Stop:** `POST /api/trio/start` checks inference availability/model install and TTS readiness, then starts a background Director worker. `POST /api/trio/stop` latches safe state, signals the worker to stop at the current inference/TTS boundary, and queues browser audio Stop when a dev WebUI client is connected. Pending/processing/consumed/failed/interrupted event status is persisted. A process restart recovers interrupted processing events and starts in safe stopped state.
+- **Per-turn spoken audio:** every actual Trio host reply is sent to the shared Pocket TTS CPU engine with the selected host voice, then persisted as a conversation record with its own WAV. The transcript uses the same audio player and full-utterance caption overlay as the earlier preview.
+- **Audition-only voice lenses:** Freya, Silmeria and Lenneth have short temporary role guidance for the conversation test. These are not the unapproved persona-card drafts and are not production-approved personality cards.
+- **Development WebUI adapter:** When `VALKYRIE_DEV_ADAPTER=true`, the backend can enqueue Play, Pause, Stop, Show caption and Hide caption commands for the registered local browser. The page reports playback position, duration, caption state and command acknowledgements. The queue is bounded and client-scoped. The adapter defaults off if the environment variable is absent.
+- Development controls are enabled in the local Compose configuration only. The WebUI/Ollama are bound to localhost; the TTS container is internal-only.
 
 ### Not implemented yet — do not claim otherwise
 
-- Shared conversation core and Trio host-generation loop. Current transcript records are isolated spoken-preview turns, not turns from a shared live conversation.
-- Director consumption, acknowledgement, routing, turn eligibility, and host selection. Inbox events remain pending.
-- Trio Start; currently HTTP 409 because the runtime is not implemented.
-- On Air host personality cards v1–v3 are present locally, adapted only from the original Valkyrie Hotline's explicit persona/style source and subsequent public test observations. Three persona-guided five-turn Gemma tests were completed. They are not user-approved, loaded by the app, or integrated into the live runtime.
-- Full live-Trio TTS integration. Pocket TTS 4.0.1 is installed and exercised only through the one-turn development preview; the sidecar is not yet part of a live Director/host loop.
-- Word-timed captions, token/phoneme alignment, translated captions, and coordinated multi-host overlap in the On Air UI. Current captions display the full utterance during playback.
-- End-of-turn grammar/fluency polishing (planned only; not implemented).
-- Stop Trio cancellation of an active generation has not yet been exercised because no conversation-generation loop exists.
+- Production-approved host personality cards. Drafts v1–v3 remain unapproved and are not loaded; the live dialogue test used only short audition-specific role lenses.
+- TTS model Load/Unload controls in Runtime Control and matching backend lifecycle actions. Pocket TTS is CPU-only and ready, but the sidecar currently loads the model automatically at startup.
+- Word-timed captions, token/phoneme alignment, translated captions, shared mixer, and coordinated multi-host overlap in the On Air UI. Current captions display the full utterance for the duration of each individual clip; voices are sequential.
+- A production-level cancellation mechanism that interrupts an in-flight Ollama HTTP generation immediately. Stop sets a cancellation event, prevents further host turns at the next generation/synthesis boundary, and stops browser audio when a connected client accepts the command. An in-flight HTTP generation is not forcibly aborted.
+- Grammar/fluency polishing (not implemented; no second LLM pass planned without measured need).
 
-The transcript UI, spoken-preview surface, development playback/caption controls, and Director input handoff are real surfaces/contracts, but they are not a functioning live trio yet.
+The Trio/Director loop is now a functioning local audition runtime, but is not yet approved for always-on production use. It still needs user listening review, approved persona cards, further naturalness tuning, and authoritative TTS model lifecycle controls.
 
 ## 5. Model selection: only two candidates
 
@@ -605,33 +606,119 @@ Pocket TTS is a viable CPU speech-preview implementation on this machine and is 
 
 The current implementation is **not** a full podcast runtime: one request still generates one selected host reply; the Director does not select the host, no shared conversation history is passed into successive turns, host persona cards remain unapproved/unloaded, no Trio Start exists, and overlapping host speech is not integrated. The existing full-utterance caption overlay is a useful first caption behavior only.
 
+## 8E. Shared Trio conversation core, Director and live dialogue audition (2026-12-21)
+
+This session moved On Air from one-turn preview to a small but real shared-history Trio runtime. It was built and exercised locally; source changes remain on the Windows machine and were not pushed to GitHub.
+
+### Conversation and Director behavior
+
+Local source/test files changed: `app.py`, `web/index.html`, `tests/test_conversation_runtime.py`, and `tests/test_preview_and_dev_adapter.py`. Existing `dev_adapter.py`, Pocket TTS sidecar, and persona draft files were not modified by the conversation-core work.
+
+- New persistent `data/conversation.json` contains the shared group transcript and a simple host-rotation cursor. User listener cues are persisted both to the existing `data/incoming_events.json` Director inbox and to the common conversation history.
+- Host messages carry speaker metadata and are appended to the same shared history. The Context Builder converts that shared history into the prior listener cues and each named co-host's preceding, unlabelled assistant utterance. Each generation receives one system prompt containing the shared show rules + episode notes + exactly one temporary host audition lens.
+- Director consumes pending listener events by moving them through `pending → processing → consumed` (or `failed` / `interrupted`). Event status is reflected in the user cue transcript record.
+- Host selection uses explicit mention in the listener text (if several hosts are mentioned, the first named in text order is first), otherwise simple cue relevance, otherwise balanced rotation. The Director considers up to three host candidates sequentially.
+- The opening host responds directly to the listener and adds one point. Each following candidate is asked to react to the actual previous co-host's point and add a different perspective, follow-up or counterpoint. A candidate can output `[[PASS]]` to yield rather than fill airtime.
+- One inference model is used for all three hosts. The worker serializes generation and synthesis with the existing inference operation lock. Gemma 4 E4B is loaded if needed, and Pocket TTS handles role audio on CPU.
+- Every host reply gets a separate transcript record and matching WAV. Current Trio audio remains sequential; no overlapping playback is implemented.
+- WebUI Live conversation now exposes Start Trio and Stop Trio as well as the listener cue composer, a shared transcript, per-turn audio cards and the current on-air caption overlay.
+- Start checks that the configured Gemma model is installed, inference is reachable and TTS is ready. Stop latches safe state, signals the Director worker, and queues an audio Stop command if a development browser client is connected. The model request itself is not aborted mid-HTTP call; cancellation is honored at the next boundary.
+- If the harness restarts while an event is marked processing, startup recovers it to pending and always starts with Trio/Director stopped. Runtime file writes are serialized to avoid concurrent stop/finalizer temp-file collisions.
+
+Temporary role audition lenses are local code constants, not the persona cards. They are intentionally short and only supply a conversation angle: Freya adds a concrete cultural/creative implication; Silmeria adds a practical trade-off; Lenneth asks about the human/neighbourhood effect and should ask rather than assume resident sentiment. No persona draft was activated.
+
+### Three live fictional-episode exchanges
+
+The live test topic was deliberately fictional: a possible evening market on a former ferry pier with twelve vendors, a small stage and a residential block behind it. No budget, hours, schedule, sound rules, traffic plan or resident feedback had been decided. The prompts and host responses were treated as an audition, not as claims about a real project.
+
+All three listener events were consumed and all nine host turns were synthesized with Pocket TTS and stored as separate WAVs.
+
+**Exchange 1 — opening cue, initial prompt (event `116620d17b6f4598b05ad11e143206fb`):** Freya opened with a local-vendor angle (64 words); Silmeria countered with the practical question of access after dark (59 words); Lenneth reframed the problem around how local residents would experience the market (64 words).
+
+Assessment: this has the right basic podcast shape—an opening thought, a practical counterpoint, then a human-centred reframing. However all three turns were long for an opening exchange, and several phrases were too polished or abstract ("high-concept artisanal stuff", "foundational piece", "local people flow"). Silmeria also produced the grammatical stumble "less like something an afterthought", and two replies contained Markdown italics that should not be sent to TTS.
+
+**Exchange 2 — directed follow-up to Silmeria (event `6f91f717b3784f2683f3e4d6898d343d`):** Silmeria suggested trying a very small one-off pilot and asking neighbours what their quiet evenings look like (75 words); Lenneth built on the resident angle (63 words); Freya connected it to more incidental, locally fitting music (51 words).
+
+Assessment: the cross-turn callbacks worked: Lenneth reacted to the resident question, and Freya picked up Lenneth's idea of complementing existing rhythms. Yet the turns were still lengthy; phrases such as "local rhythm reacts", "complements what is already there" and "stage presence" sounded more like prepared commentary than spontaneous studio talk. Lenneth tentatively assumed residents might already be accustomed to street life rather than simply asking them.
+
+**Exchange 3 — refined prompt and explicit order (event `1f04a2ab58b44831887fc89a658bb790`):** The listener named Lenneth, then Freya, then Silmeria. The Director followed that exact textual order. Lenneth asked what sort of evening gathering residents would actually want (41 words); Freya added a creative implication about the kind of activity that suits the pier (35 words); Silmeria made the concrete point that low-volume music could still spill onto the residential block (38 words).
+
+Assessment: this was the strongest of the three. The 25–40-word *soft* pacing guidance and more concrete role lenses shortened the dialogue without a mechanical rewrite. All three kept to roughly one or two spoken sentences and added different perspectives. The exchange felt more conversational and carried a specific idea forward. Freya still used awkward wording ("the pier might be craving a specific kind of activation", "being plopped with vendors"); Silmeria opened with a mild filler and the phrase "noise bleed issues". Treat the prompt change as a useful direction, not a final fix. Markdown emphasis is now stripped by `sanitize_trio_speech()` before TTS, without paraphrasing the wording.
+
+### TTS metrics and generated clips
+
+Role voice mapping for this audition remained Freya/Anna, Silmeria/Eve, Lenneth/Marius. Pocket TTS stayed on CPU; Gemma was the only inference model. For the refined third exchange:
+
+| Host | Words | First audio | Synthesis time | Audio duration | Real-time factor |
+|---|---:|---:|---:|---:|---:|
+| Lenneth / Marius | 41 | 420 ms | 8.016 s | 9.52 s | 1.188x |
+| Freya / Anna | 35 | 281 ms | 10.436 s | 12.32 s | 1.181x |
+| Silmeria / Eve | 38 | 274 ms | 11.029 s | 13.60 s | 1.233x |
+
+The WAV paths, all in local `data/audio/` and addressable via `/api/preview/audio/<turn_id>.wav`:
+- Lenneth: `3f17991b0a284d7fb3d88741a1ebf53c.wav`
+- Freya: `68c8d685ffe24b7e94b422ffc636505a.wav`
+- Silmeria: `468344f0220c4f88adc9dbff5f73da03.wav`
+
+TTS first-audio latency across the nine turns in these three exchanges ranged from 193 to 2,622 ms; the 2,622 ms result was Freya's first cold TTS call. Later turns were 193–420 ms to first audio. Real-time factors for all nine turns were about 1.12–1.25x, so the CPU engine rendered each clip slightly faster than its playback duration. This is performance evidence only; the assistant cannot subjectively hear the local speakers, and voice character/pronunciation still require user audition.
+
+Gemma's first run in the Trio session had an unusually long cold start: the Ollama server loaded the 5.1 GiB Gemma model, then reloaded its runner when the chat call changed batch/context options to the intended 4K/batch64 runtime. That first cue took about 90 seconds to reach generation. Once configured/warm, later host generations took roughly 1.8–2.4 seconds and around 54–62 tokens/s. The current lifecycle path should be inspected for a possible one-time warm-up with the same context/batch options before a live event, rather than accepting two cold loads.
+
+### Refined conversational prompt
+
+After observing exchanges 1–2, the system prompt was refined:
+- Most turns should be one or two short sentences, often around 25–40 words. The guidance explicitly says this is not a limit and must not force padding or truncation.
+- Prefer specific concrete details and everyday wording; open on what the host is reacting to, rather than generic preambles or empty praise.
+- Avoid Markdown, italics, labels, bullets and stage directions. `sanitize_trio_speech()` removes accidental emphasis markup and leading speaker labels without rewriting meaning.
+- Lenneth should ask what residents need instead of assuming they are accustomed to street life.
+- Host audition lenses have been simplified to reduce report/consultant language and keep each perspective grounded.
+
+The third exchange did improve word count and specificity, but it remains a small sample (three events, one fictional episode). Do not generalize this as final persona approval or a statistical measure of naturalness.
+
+### Stop, browser and final runtime state
+
+- Trio consumed all three listener events and saved nine generated host clips.
+- The deployed harness passed 42/42 unit tests; see QA below.
+- A fresh Chrome page connected to the development adapter, but the last remote Play attempt for the new Trio clip did not enter `playing`; the backend had accepted the queue, but browser playback remained `idle` and the caption stayed hidden. Browser audio permission may need a user gesture via the "Enable remote audio commands" control or use of the visible native audio player. Do not claim this final remote Play test succeeded.
+- The subsequent Stop request latched `stop_latched=true`, queued Stop for the connected page, and the adapter acknowledged `stopped`. This check occurred while playback was idle, so it is not proof that an actively playing live-Trio WAV was interrupted in this final session. An earlier preview-era Stop test had succeeded while the browser player was active.
+- Trio and Director are stopped. `POST /api/models/unload` returned success; a fresh Ollama `/api/ps` had zero loaded models. TTS remains ready on CPU.
+- All three On Air containers were healthy after the final harness deployment; only `personality-harness` was rebuilt/recreated during this session. Ollama and Pocket TTS were not restarted. No unrelated containers were touched.
+
+### QA
+
+- `python -m py_compile app.py dev_adapter.py tts\\tts_service.py` and compilation of every `tests/test_*.py` passed.
+- `python -m unittest discover -s tests -p 'test_*.py' -v` passed **42/42**: 10 conversation-runtime tests, 9 dev-adapter tests, 4 model-lifecycle tests, 9 preview/adapter API tests and 10 rewrite-mechanism tests.
+- `docker compose config --quiet` passed.
+- Extracted inline WebUI JavaScript passed `node --check`.
+- Live HTTP API tests confirmed event persistence, event consumption, transcript turn storage and per-turn WAV endpoints; all 9 live host turns were persisted with their matching audio metadata.
+
 ## 9. Implementation after model selection and personality design
 
 1. Keep local persona drafts v1–v3 unapproved until the user reviews the three voices and preferred spoken delivery. Do not assume any draft is final.
-2. The 32-word figure is a soft pacing reference only, not a strict ceiling or acceptance criterion. Prioritize short, natural conversational turns, but allow a longer reply when the thought needs it. Do not add more persona prompt prose solely to force length.
-3. The conditional rewrite experiments are complete as diagnostics. v1 free paraphrase could add an unsupported detail; v2 extractive shortening could remove a distinct point. Neither should be integrated as a mandatory word-count enforcement stage. Do not continue a meaning-coverage experiment unless real text/listening tests show a concrete problem that warrants an extra pass.
-4. Review the persona drafts with the user, approve concise production cards, and integrate only approved cards into the Context Builder. Preserve one active host card per generation.
-5. Implement shared conversation history and transcript persistence, then validate the Context Builder: shared instructions + exactly one host personality + episode topic/research excerpt + recent group history + latest event + a short response instruction.
-6. Implement the lightweight Director: use direct mention/relevance/recent speaker/basic eligibility; allow hosts to choose whether to contribute. No forced round-robin and no extra LLM call solely to choose the next host.
-7. Route pending inbox events through the Director and implement clear pending → consumed/acknowledged behavior.
-8. **Completed:** implement authoritative inference-model load/unload controls, serialize them with Model Lab, and verify actual Ollama loaded state. Keep the configured default Gemma 4 E4B; Nemotron remains the fallback.
-9. Implement Trio Start only when conversation loop, cancellation, safe-stop handling, and truthful state reporting are real and testable.
-10. The Pocket TTS CPU engine now powers a local single-turn spoken preview; this is a preview adapter only, not full live-Trio TTS. Have the user audition the three generated local voice samples and the actual Freya turn for voice character, pronunciation and pacing. If expressiveness is inadequate, benchmark Fun-CosyVoice3 0.5B separately and consider Qwen3-TTS 0.6B only as a secondary option. Keep CPU TTS and GPU inference serialized only where needed; do not co-load a GPU TTS model with Gemma on the 8 GB GPU. Later integrate the approved shared TTS engine with live turn-taking, caption alignment and Stop Trio cancellation. Keep text-only operation available.
-11. After real text/TTS tests, decide whether any minimal cleanup is necessary. Start with deterministic whitespace/punctuation cleanup; avoid a second LLM pass unless a measured fluency issue justifies its latency and semantic risk.
-12. Keep TTS replaceable and optional; text-only operation must continue to work.
+2. Use 25–40 words as an optional spoken-pacing guide, not a strict target or pass/fail criterion. The third live exchange moved closer to this range, but keep the natural thought first.
+3. The conditional rewrite experiments are complete as diagnostics. v1 free paraphrase could add an unsupported detail; v2 extractive shortening could remove a distinct point. Neither should be integrated as a mandatory word-count enforcement stage.
+4. Ask the user to audition all three host voices and the latest clips for character fit, pronunciation, pace and perceived warmth. The assistant can inspect transcripts and technical audio metrics, but cannot hear the user's speakers.
+5. Review the persona drafts with the user, approve concise production cards, and replace the temporary audition lenses only after approval. Preserve exactly one active host card per generation.
+6. Continue focused conversation refinement from the third exchange: remove awkward/abstract phrases such as “being plopped with vendors” and “activation”; keep Silmeria's practical specificity, Freya's creative detail, and Lenneth's human perspective without making any of them sound like a written report. Do not bolt on a second LLM rewrite pass without measured need.
+7. Improve the first-run inference warm-up: the first Trio cue incurred a Gemma model load and a second runner reload when batch/context settings changed. Investigate a single warm-up using the same 4K/batch64 options as live generation.
+8. Add authoritative TTS model Load/Unload APIs and Runtime Control buttons. Pocket TTS currently auto-loads with its sidecar and is CPU-only; keep the model replaceable and text-only operation available.
+9. Keep Trio Start/Stop, shared transcript, Director routing and per-turn TTS enabled for continued local audition. Improve cancellation only with a measured need: Stop currently blocks additional turns at the next generation/TTS boundary, but does not forcibly abort an in-flight Ollama HTTP request.
+10. Add full-utterance captions and a sequential audio card per turn for now. Do not add overlapping playback, word timing or a mixer until user listening confirms the basic sequential show sounds natural.
+11. Keep inference and GPU TTS serialized; never co-load a second large model with Gemma on the 8 GB GPU. Do not disturb unrelated containers.
+12. Keep all persona approval, voice selection and final podcast naturalness decisions with the user; do not promote the audition output to a production-quality claim from a three-cue test.
 
 
 ## 10. Architecture constraints to preserve
 
 - One shared inference model instance; never one copy per host.
-- Keep conversation and Director modules in the harness initially. The one isolated CPU TTS sidecar is now justified; add no further services unless a demonstrated need justifies them.
+- Keep conversation and Director modules in the harness. The one isolated CPU TTS sidecar is now justified; add no further services unless a demonstrated need justifies them.
 - No Redis, broker, vector DB, elaborate agent framework, worker pool, or unnecessary infrastructure.
 - Director coordinates eligibility/turn-taking; it must not dictate each sentence.
 - Hosts may naturally choose not to speak.
 - Keep interfaces/schema versioned and implementations replaceable.
 - Personality, topic/research, group conversation, and runtime state stay separate.
 - Preserve provenance for supplied research.
-- TTS must remain replaceable; text-only operation must remain available as a fallback. The current Pocket TTS path is a preview adapter, not a locked production voice decision.
+- TTS must remain replaceable; text-only operation must remain available as a fallback. Pocket TTS is the current spoken engine for local Trio audition, not a locked production voice decision.
 - Bind WebUI and Ollama to localhost; keep TTS internal-only. Do not expose to LAN/Internet without authentication and an explicit security review.
 
 ## 11. GitHub and local sync notes
@@ -644,4 +731,4 @@ The latest local implementation and model artifacts are not automatically synchr
 
 ## 12. Minimal prompt for the next chat
 
-> Continue Valkyrie Hotline — On Air. Read the repository's latest `handover.md` first; it is the single source of truth. `gemma4:e4b` is the selected base model; Nemotron 3.5 Bolt E4B remains the fallback. WebUI-authoritative inference load/unload controls are implemented. A local Pocket TTS 4.0.1 CPU sidecar and a one-turn Gemma + audio preview have now been implemented and live-tested. The backend development adapter can control the local WebUI audio and captions; the latest test reached playback-ended and caption-hidden state. Three built-in voice samples and the actual Freya turn still need user audition/voice approval. Persona drafts v1–v3 remain unapproved. Treat 32 words as an optional pacing reference, not a hard limit. The preview is not the live Trio: implement the shared conversation history, lightweight Director consume/route/selection and safe cancellation next. Do not activate persona drafts without approval, do not add another GPU-resident model, and do not disturb unrelated containers. Follow STOP → DIAGNOSE → EDIT → SAVE → QA → RUN → OBSERVE → REPEAT.
+> Continue Valkyrie Hotline — On Air. Read the repository's latest `handover.md` first; it is the single source of truth. `gemma4:e4b` is selected; Nemotron 3.5 Bolt E4B remains fallback. A shared conversation transcript, lightweight background Director and Trio Start/Stop now work locally. Three fictional listener cues were processed in the “market after dark” audition; all nine host turns were generated with Gemma and synthesized by Pocket TTS. The third exchange improved to 41/35/38 words with clear callbacks and host perspective differences, but some awkward/abstract phrasing remains. 42/42 tests passed. The final runtime is safely stopped and Gemma is unloaded; Pocket TTS remains ready on CPU. New host clips are stored under local `data/audio/` and can be played in Live conversation. A fresh browser page may require a user gesture through “Enable remote audio commands” before backend Play works. Persona drafts v1–v3 remain unapproved; only temporary audition lenses are used. Add authoritative TTS model Load/Unload controls, have the user audition the three voices, then continue focused naturalness tuning. Keep 25–40 words as soft guidance, not a cap. Do not add overlap or another GPU model until sequential dialogue is convincing. Follow STOP → DIAGNOSE → EDIT → SAVE → QA → RUN → OBSERVE → REPEAT.
