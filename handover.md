@@ -98,7 +98,7 @@ Open **http://127.0.0.1:18780**. Vertical menu:
 - Stop Trio sets `trio_running=false`, `director_running=false`, `stop_latched=true`.
 - Director inbox accepts and persists user-input events at `POST /api/director/input`. Pending items appear in the Live conversation view.
 - Model Lab APIs and UI work. Results persist to `data/model_lab.json`.
-- Model Lab allows only the two chosen model tags and shares `MODEL_OPERATION_LOCK` with inference load/unload operations, preventing concurrent GPU model operations.
+- Model Lab allows only the two chosen model tags and shares `MODEL_OPERATION_LOCK` with inference load/unload operations, preventing concurrent GPU model operations. It also unloads and verifies a clean inference state before and after each Model Lab test.
 - Model Lab sets `keep_alive: 0`, so the test model unloads after a request.
 - Runtime Control exposes the configured default (`gemma4:e4b`) and the approved Nemotron fallback; load/unload is verified against Ollama `/api/ps`.
 
@@ -190,7 +190,7 @@ There are now **17 saved Model Lab records** locally: the original three smoke t
 - `POST /api/lab/test` — run one test against the two allow-listed tags.
 - `GET /api/lab/results` — retrieve saved results.
 - Saved results: `data/model_lab.json`, `schema_version: 1` (17 records at this handoff: three prior smoke tests plus 14 suite generations).
-- Shared `MODEL_OPERATION_LOCK` prevents overlap between Model Lab calls and inference-model lifecycle operations.
+- Shared `MODEL_OPERATION_LOCK` prevents overlap between Model Lab calls and inference-model lifecycle operations. Model Lab explicitly unloads resident inference models before a test and verifies/unloads again afterward.
 - Prompt max length 2,000 chars; research excerpt max length 3,500 chars.
 - Test records include prompt, excerpt, response, model, context/batch settings, prompt/output token counts, cold-load seconds, generation seconds, wall time, and tokens/second.
 - Browser calls the harness API; it does not connect directly to Ollama.
@@ -468,14 +468,14 @@ This session added the first real model lifecycle controls to the On Air WebUI. 
 - Runtime Control now has a model selector plus Load selected model and Unload inference model actions.
 - `POST /api/models/load` checks the allowlist and installed model list, unloads every other resident model first, then requests the chosen model with a five-minute keep-alive and confirms it in Ollama `/api/ps`.
 - `POST /api/models/unload` requests unload for every resident model and confirms that the provider is reachable and the loaded-model list is empty.
-- Model Lab shares the same operation lock. A Model Lab request and a load/unload request cannot intentionally overlap. Keep all GPU model work serialized on the 8 GB RTX 3060.
+- Model Lab shares the same operation lock with load/unload. Before a Model Lab run, any manually resident inference model is explicitly unloaded; after the test, the harness checks and unloads any remaining resident model. This prevents a user-loaded Gemma model and a Model Lab Nemotron run from competing for VRAM. Keep all GPU model work serialized on the 8 GB RTX 3060.
 - The UI reports actual provider state; it does not assume a request succeeded just because a button was pressed.
 - These are model lifecycle controls only. They do not start or stop a conversation loop, and Trio Start remains gated with HTTP 409.
 
 ### Focused QA and observed runtime
 
 - `python -m py_compile app.py tests\\test_model_lifecycle.py` passed.
-- `python -m unittest discover -s tests -p 'test_*.py' -v` passed **13/13** (3 lifecycle tests plus 10 existing rewrite-mechanism tests). The lifecycle tests verify unload-before-switch, unloading all resident models, and rejecting an unapproved model name.
+- `python -m unittest discover -s tests -p 'test_*.py' -v` passed **14/14** (4 lifecycle tests plus 10 existing rewrite-mechanism tests). The lifecycle tests verify unload-before-switch, unloading all resident models, Model Lab pre/post unload isolation, and rejecting an unapproved model name.
 - `docker compose config --quiet` passed.
 - The inline WebUI JavaScript passed `node --check`.
 - Rebuilt and recreated only `valkyrie-hotline-on-air-harness` using `docker compose up -d --build --no-deps personality-harness`. The Ollama container was not rebuilt or restarted.
