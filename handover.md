@@ -3,8 +3,8 @@
 **Last updated:** 2026-12-20  
 **Project:** Valkyrie Hotline — On Air  
 **Repository:** https://github.com/reyanntee/valkyrie-hotline-one-air  
-**Current phase:** Foundation complete; base model selected (`gemma4:e4b`); two neutral five-turn comparisons and one persona-guided five-turn test completed; draft host cards created for review  
-**Next task:** Review and refine the local draft v1 persona cards with the user, then approve/version them before integrating them into the shared conversation core and lightweight Director using `gemma4:e4b`. Keep the minimal, meaning-preserving post-generation text polish as a later stage.
+**Current phase:** Foundation complete; base model selected (`gemma4:e4b`); two neutral and three persona-guided five-turn tests completed; three local persona-card drafts tested but not approved  
+**Next task:** Review persona drafts v1–v3 with the user, then test a separate, bounded commentary-length enforcement method. Prompt-only rules did not reliably keep outputs under 32 words. Do not integrate the cards until identity and delivery are approved; then implement the shared conversation core and lightweight Director using `gemma4:e4b`.
 
 > **This file is the single source of truth for session handoffs.** At the end of each work session, update or replace this file with the latest verified state. A new chat should need only a short prompt telling it to read this file and continue. Do not create competing handoff documents unless there is a specific reason.
 
@@ -60,7 +60,7 @@ Two project containers are running:
 - `README.md` — local deployment and test notes
 - `SOP.md` — mandatory implementation SOP
 - `handover.md` — local synchronized copy of this handover document
-- `personas/host_personas_v1.json` — draft adapted host cards for Freya, Silmeria and Lenneth; not yet approved or connected to the live runtime
+- `personas/host_personas_v1.json`, `personas/host_personas_v2.json`, `personas/host_personas_v3.json` — original adaptation, plain-language/evidence refinement, and strict spoken-commentary refinement; all are drafts, not approved or connected to the live runtime
 - `data/topic.json`, `data/runtime.json`, `data/incoming_events.json`, `data/model_lab.json`
 - `tests/conversation_suite_v1.json` — fixed seven-case matched prompt fixture
 - `tests/run_conversation_suite.ps1` — sequential Model Lab runner with unload checks and named-case continuation
@@ -68,11 +68,13 @@ Two project containers are running:
 - `tests/multiturn_exchange_v1.json` — first diagnostic five-turn fixture (speaker-prefix/truncation issue; not used for final scoring)
 - `tests/multiturn_exchange_v2.json` — corrected community-repair five-turn shared-history fixture
 - `tests/multiturn_exchange_v3.json` — second neutral five-turn fixture focused on evidence limits, mild disagreement, and a natural topic shift
-- `tests/multiturn_exchange_v4.json` — Gemma-only five-turn shared-history fixture using the draft persona cards
+- `tests/multiturn_exchange_v4.json` — Gemma-only five-turn persona v1 baseline
+- `tests/multiturn_exchange_v5.json` — same scenario/cues/settings with persona v2 and softer spoken-length/evidence rules
+- `tests/multiturn_exchange_v6.json` — same scenario/cues/settings with persona v3 and a 32-word hard-limit instruction
 - `tests/run_multiturn_comparison.py` — standard-library sequential runner with per-turn metrics and unload verification
-- `tests/multiturn_scorecard_template.md`, `tests/multiturn_scorecard_v2.md`, `tests/multiturn_scorecard_v3.md`, and `tests/multiturn_scorecard_v4_persona.md` — shared rubric, neutral comparisons, and persona-guided test scorecard
+- `tests/multiturn_scorecard_template.md`, `tests/multiturn_scorecard_v2.md`, `tests/multiturn_scorecard_v3.md`, `tests/multiturn_scorecard_v4_persona.md`, and `tests/multiturn_scorecard_v6_persona.md` — shared rubric, neutral comparisons, and persona-guided evaluation
 - `data/conversation_suite_v1_results_complete_20261220.json` — local machine-readable seven-case results
-- `data/multiturn_v2_results_20261220.json` / `.csv`, `data/multiturn_v3_results_20261220.json` / `.csv`, and `data/multiturn_v4_results_20261220.json` / `.csv` — local five-turn results and per-turn variables; runtime test output is not committed
+- `data/multiturn_v2_results_20261220.json` / `.csv`, `data/multiturn_v3_results_20261220.json` / `.csv`, and `data/multiturn_v4_results_20261220.json` / `.csv`, `data/multiturn_v5_results_20261220.json` / `.csv`, `data/multiturn_v6_results_20261220.json` / `.csv` — local five-turn results and per-turn variables; runtime test output is not committed
 - `models/ollama` — persistent model store; do not delete
 
 Local source files and model weights are on the Windows machine. Do not commit model weights, runtime data, or secrets to GitHub. The GitHub repository is documentation-focused at present; do not assume the local source implementation is already synchronized there.
@@ -102,7 +104,7 @@ Open **http://127.0.0.1:18780**. Vertical menu:
 - Director consumption, acknowledgement, routing, turn eligibility, and host selection. Inbox events remain pending.
 - Trio Start; currently HTTP 409 because the runtime is not implemented.
 - Authoritative operator UI controls for loading/unloading the configured base model (outside Model Lab).
-- On Air host personality cards are present as a local draft v1 adapted from the original Valkyrie Hotline's explicit persona/style source. They have been exercised in a five-turn Gemma test, but are not yet user-approved, loaded by the app, or integrated into the live runtime.
+- On Air host personality cards v1–v3 are present locally, adapted only from the original Valkyrie Hotline's explicit persona/style source and subsequent public test observations. Three persona-guided five-turn Gemma tests were completed. They are not user-approved, loaded by the app, or integrated into the live runtime.
 - TTS.
 - End-of-turn grammar/fluency polishing (planned only; not implemented).
 - Stop Trio cancellation of an active generation has not yet been exercised because no conversation-generation loop exists.
@@ -327,19 +329,75 @@ The local draft file is `personas/host_personas_v1.json`. Its status is `draft_f
 
 **Important boundary:** This test used the persona-aware local runner only. The On Air app and live context builder do not yet load these cards; the Trio and Director remain unimplemented. The persona JSON, updated test runner, v4 fixture, scorecard, and raw result JSON/CSV remain local and are not committed to GitHub.
 
+### Persona-guided sequential five-turn exchange v5 (2026-12-20)
+
+v5 repeated the same Harborview scenario, five cues, speaker order, Gemma model and settings as v4. The only change was draft `personas/host_personas_v2.json`: plainer wording, clearer evidence boundaries and a softer 18–32-word target.
+
+| Variable | Gemma 4 E4B |
+|---|---:|
+| Words per turn | 34 / 37 / 39 / 36 / 39 |
+| Mean words per turn | 37.0 |
+| Total words | 185 |
+| Cold load | 40.54 s |
+| Aggregate generation rate | 62.84 tokens/s |
+| Total prompt tokens processed | 6,057 |
+| Total output tokens | 221 |
+| Resident turns 1–4 / unloaded after turn 5 | Yes / Yes |
+
+The mean fell from 42.8 words in v4 to 37.0 (about 13.6% shorter), but no turn met the desired 32-word maximum. The model remained fluent and more cautious about broad claims, although Lenneth's “daily needs” and Freya's “what the community values” still risked generalizing beyond a respondent survey. Scorecards/results remain local: `data/multiturn_v5_results_20261220.json` / `.csv`.
+
+**Conclusion:** plain-language and evidence instructions helped somewhat, but a soft word target was not enough to produce reliably short spoken turns. v2 remains a draft, not production configuration.
+
+### Persona-guided sequential five-turn exchange v6 (2026-12-20)
+
+v6 repeated the same episode, cues, model and settings again. Draft `personas/host_personas_v3.json` introduced a preferred 22–30-word target, a hard maximum of 32 words, one-sentence preference, generic-opening bans and more host-specific anti-jargon/anti-abstraction rules.
+
+| Variable | Gemma 4 E4B |
+|---|---:|
+| Words per turn | 39 / 30 / 32 / 36 / 37 |
+| Mean words per turn | 34.8 |
+| Total words | 174 |
+| Turns at or below 32 words | 2 / 5 |
+| Manual weighted conversation quality | 77.0 / 100 |
+| Persona differentiation | 4.2 / 5 |
+| Cold load | 40.31 s |
+| Aggregate generation rate | 59.30 tokens/s |
+| Mean per-turn generation rate | 59.55 tokens/s |
+| Total generation time | 3.508 s |
+| Total prompt-evaluation time | 2.833 s |
+| Total prompt tokens processed | 5,962 |
+| Total output tokens | 208 |
+| First → final prompt tokens | 989 → 1,383 |
+| Resident turns 1–4 / unloaded after turn 5 | Yes / Yes |
+
+**Qualitative result:** the three hosts remain distinct. Freya maintains a wider cultural/strategic lens, Silmeria focuses on practical design/space use, and Lenneth gives the clearest human/accessibility perspective. Lenneth's turn was the strongest, while Silmeria still used phrases such as “gravitas” and “spatial choreography”; Freya still drifted into phrases such as “compelling public assets.” The final Silmeria turn did make a specific, accurate callback to Freya's point about design flow.
+
+**Grounding:** no invented numeric facts, approvals, budgets, timetables or selected plan appeared. Remaining overreach includes Freya's interpretation of “specific local history” / “what the community values” and Silmeria's unnecessary “load-bearing planning” inference. The test notes do not establish these claims.
+
+**Comparison:** mean length improved from 42.8 words in v4 to 37.0 in v5 and 34.8 in v6 (18.7% shorter than v4). Yet three v6 responses still breached the instructed 32-word limit. Two turns met it. The strict prompt did not reliably enforce the length requirement. The 96-token output cap was not reached, and there were no truncations. This shows that adding more persona prose is not a reliable hard length control.
+
+Manual score details and complete transcript are in `tests/multiturn_scorecard_v6_persona.md`. Raw results and CSV remain local and are not committed.
+
+**Conclusion:** preserve the distinct persona foundations, but do not approve v3 as final. The next useful experiment is a separate, measurable response-length enforcement method (for example, a shorter generation budget or a bounded same-model rewrite for overlong drafts). Any rewrite must preserve meaning, facts and host voice, add no claims, and fail open to the original response. Measure fluency, evidence fidelity, latency and truncation before considering runtime integration.
+
+**Boundary and QA:** these are controlled local Ollama API experiments, not the live Trio/Director. The runner applied exactly one active host card per turn while preserving shared history. Five generations completed without errors or truncations. Gemma was resident for turns 1–4 and unloaded after turn 5. Final runtime remained safe: harness ready, Trio/Director stopped, stop latch active, no Ollama model loaded; both On Air containers healthy. No TTS or unrelated project was touched.
+
+
 ## 9. Implementation after model selection and personality design
 
-1. Review the adapted local v1 cards with the user; refine the cadence and fact/interpretation boundary, and confirm any changes to each host's defining traits. Do not assume draft v1 is final.
-2. After explicit review, create concise, approved, versioned personality cards. Keep interests optional and style distinct without catchphrases.
-3. Integrate the approved cards into the Context Builder so exactly one active host card is applied per generation, alongside shared instructions, episode topic/research, recent group history and latest event.
-4. Implement shared conversation history and transcript persistence.
-5. Build/validate the Context Builder: shared instructions + exactly one host personality + episode topic/research excerpt + recent group history + latest event + concise response target.
-6. Implement the lightweight Director: use direct mention/relevance/recent speaker/basic eligibility; allow hosts to choose whether to contribute. No forced round-robin and no extra LLM call solely to choose the next host.
-7. Route pending inbox events through the Director and implement clear pending → consumed/acknowledged behavior.
-8. Implement authoritative load/unload controls for the configured inference model and observe actual Ollama loaded state.
-9. Implement Trio Start only when conversation loop, cancellation, safe-stop handling, and truthful state reporting are real and testable.
-10. Add a minimal end-of-turn text-polishing step after host generation and before transcript/TTS delivery. Start with deterministic whitespace/punctuation cleanup; only add a constrained same-model grammar/fluency proofread if measured examples justify it. Preserve raw and polished text separately, make no factual or substantive changes, and fail open to the raw output.
-11. Add replaceable TTS only after text conversation is stable.
+1. Review local persona drafts v1–v3 with the user and confirm the defining traits and preferred spoken delivery for each host. Do not assume any draft is final.
+2. Keep the distinct perspectives, but do not add more prose to chase length: prompt-only 32-word instructions were not reliable (v6: only 2/5 turns complied).
+3. Run a separate bounded commentary-length enforcement experiment—e.g. lower output budget or a conditional same-model rewrite for overlong drafts. Evaluate grammar, meaning preservation, evidence fidelity, latency and cut-off risk; fail open to the original text.
+4. After review, create concise, approved, versioned production cards. Keep interests optional and style distinct without catchphrases.
+5. Integrate approved cards into the Context Builder so exactly one active host card is applied per generation, alongside shared instructions, episode topic/research, recent group history and latest event.
+6. Implement shared conversation history and transcript persistence.
+7. Build/validate the Context Builder: shared instructions + exactly one host personality + episode topic/research excerpt + recent group history + latest event + concise response target.
+8. Implement the lightweight Director: use direct mention/relevance/recent speaker/basic eligibility; allow hosts to choose whether to contribute. No forced round-robin and no extra LLM call solely to choose the next host.
+9. Route pending inbox events through the Director and implement clear pending → consumed/acknowledged behavior.
+10. Implement authoritative load/unload controls for the configured inference model and observe actual Ollama loaded state.
+11. Implement Trio Start only when conversation loop, cancellation, safe-stop handling, and truthful state reporting are real and testable.
+12. Add a minimal end-of-turn text-polishing step after host generation and before transcript/TTS delivery. Start with deterministic whitespace/punctuation cleanup; only add a constrained same-model grammar/fluency proofread if measured examples justify it. Preserve raw and polished text separately, make no factual or substantive changes, and fail open to the raw output.
+13. Add replaceable TTS only after text conversation is stable.
 
 ## 10. Architecture constraints to preserve
 
@@ -360,8 +418,8 @@ Repository: `reyanntee/valkyrie-hotline-one-air`, private, default branch `main`
 
 This handover is the central continuation document. Keep it updated at the end of every session. Update `current.md` only as a short status/next-step summary pointing back here. Keep repository README accurate, but do not duplicate the full handoff there.
 
-The latest local implementation and model artifacts are not automatically synchronized to GitHub. The local seven-case fixture, PowerShell runner, persona-aware five-turn runner, draft persona JSON, v2/v3/v4 fixtures, and their scorecards are local project files; raw run JSON/CSV and Model Lab runtime data remain local and are not committed. If syncing source is requested, inspect repository state first and commit source/config/docs deliberately. Never commit model weights, runtime data, secrets, or temporary test output.
+The latest local implementation and model artifacts are not automatically synchronized to GitHub. The local seven-case fixture, PowerShell runner, persona-aware five-turn runner, persona drafts v1–v3, v2/v3/v4/v5/v6 fixtures, and persona scorecards are local project files; raw run JSON/CSV and Model Lab runtime data remain local and are not committed. If syncing source is requested, inspect repository state first and commit source/config/docs deliberately. Never commit model weights, runtime data, secrets, or temporary test output.
 
 ## 12. Minimal prompt for the next chat
 
-> Continue Valkyrie Hotline — On Air. Read the repository's latest `handover.md` first; it is the single source of truth. The initial base model is selected: `gemma4:e4b`; keep Nemotron 3.5 Bolt E4B installed as a fallback. Inspect the local project and follow STOP → DIAGNOSE → EDIT → SAVE → QA → RUN → OBSERVE → REPEAT. Next, review and refine local draft cards at `personas/host_personas_v1.json` with the user, using the v4 transcript's overly formal cadence and unsupported interpretations as concrete discussion points. Approve/version cards before integrating them into the Context Builder. Then implement the shared conversation core and lightweight Director. Keep the minimal meaning-preserving end-of-turn grammar/fluency polish as a later stage; do not add a second resident model. Do not disturb unrelated containers or claim Trio/Director runtime or TTS is implemented.
+> Continue Valkyrie Hotline — On Air. Read the repository's latest `handover.md` first; it is the single source of truth. The initial base model is selected: `gemma4:e4b`; keep Nemotron 3.5 Bolt E4B installed as a fallback. Inspect the local project and follow STOP → DIAGNOSE → EDIT → SAVE → QA → RUN → OBSERVE → REPEAT. Next, review local persona drafts v1–v3 with the user. The v5/v6 runs showed that prompt-only rules did not reliably enforce the 32-word ceiling (v6 average 34.8 words; only 2/5 compliant). Test a separate bounded response-length enforcement method, measuring fluency, meaning/evidence preservation, latency and truncation risk. Approve production cards only after review, then integrate them into the Context Builder and implement the shared conversation core and lightweight Director. Keep the minimal meaning-preserving end-of-turn grammar/fluency polish as a later stage; do not add a second resident model. Do not disturb unrelated containers or claim Trio/Director runtime or TTS is implemented.
