@@ -422,6 +422,40 @@ Across both transcripts: 10 source turns, 8 rewrite attempts, 7 accepted, 2 pass
 
 Detailed side-by-side review: `tests/rewrite_mechanism_scorecard_v1_v2.md`.
 
+## 8B. TTS and natural voice-overlap reference review (2026-12-20)
+
+The user asked for natural podcast-style voice overlap, not only sequential turn playback. The current On Air runtime remains text-only; this review inspected existing Project Freya / Valkyrie audio code as a reference and did not copy or deploy it.
+
+### Existing reference architecture inspected (read-only)
+
+- Project Freya staging: `F:\ProjectFreya-MindPrivate\staging\valkyrie-windows-only-20261203\audio-src`.
+- `team-voice-profiles.js` describes one shared Qwen3-TTS synthesis engine with three role profiles (Freya 1.00 rate, Silmeria 0.93, Lenneth 0.97) and modest PCM-rate changes for distinction. It explicitly says these are future adapter profiles, not active in text-only Discord. This avoids loading three separate TTS models.
+- `team-show-playback.js` implements a prebuffered clip bus with a two-clip queue, one Web Audio context, a shared compressor/limiter, independent per-role gain and stereo pan, caption cards, playback receipts, and overlap telemetry. It can allow at most two simultaneous host clips; a third is rejected.
+- The full-clip overlap scheduler uses speech bounds measured from PCM and the incoming turn's `overlapMs` to decide whether a second host may begin near the end of the current host's spoken segment. It records estimated clip overlap and simultaneous voiced milliseconds.
+- Important limitation: `incremental_stage.mjs` explicitly rejects nonzero `overlapMs` and the incremental browser player refuses to start a stream while another turn exists. Do not assume the incremental streaming path supports overlapping hosts. The older prebuffered clip path is the relevant reference for overlap.
+- The old `valkyrie-on-air-kokoro` container was inspected read-only. It is stopped (Exited 255, finished 2026-12-16), has no host port binding, and mounts a worker/profile from Project Freya staging. Historical logs show Kokoro `POST /v1/stream` requests and warm first-PCM times around 0.76–0.95 s, with the first cold request around 1.9 s. These are historical logs, not a current benchmark. Do not start or reuse this container without a separate explicit decision.
+- A separate Project Freya Qwen3-TTS container is also stopped and belongs to another project. It was not started or changed. No other project containers were touched.
+
+### Two focused overlap tests (synthetic PCM only)
+
+Both tests ran against the existing Project Freya staging playback code, not the On Air app. They used generated sine-wave PCM fixtures, not model-generated speech; they validate scheduling and browser playback mechanics, not voice quality or actual TTS performance.
+
+1. **Playback-bus overlap unit test — PASS.** Freya started first; Silmeria joined near the end with a 500 ms requested overlap. The bus recorded one overlap, one voiced overlap, and 520 ms estimated simultaneous voiced audio. A third concurrent Lenneth clip was rejected, preserving the two-host maximum.
+2. **Headless browser overlap test — PASS.** The real local browser receiver loaded the show-audio page, played two synthetic clips, and returned completed receipts for both. The bus observed one overlap and one voiced overlap, estimating 480 ms simultaneous voiced audio (476 ms clip overlap).
+
+These tests show the existing prebuffered playback scheduler can produce a controlled two-host overlap in a browser. They do not establish that Kokoro/Qwen3-TTS is currently running, that the On Air runtime has TTS, or that generated voices sound natural together. No TTS model was loaded and no audio was sent to a live project.
+
+### Direction for On Air
+
+- Keep one shared TTS model/engine and three distinct host voice profiles; do not load three E4B-class or three TTS models concurrently.
+- Let the Director explicitly mark occasional conversational overlap (e.g. brief interjection/agreement), rather than overlap every turn. Default to one active speaker; allow a maximum of two voices at once.
+- Use a shared browser audio context/mixer with per-host gain/pan, a limiter, clear captions, and a hard Stop Trio cancellation path. Use short prebuffered utterances for the first overlap-capable implementation; incremental streaming can be evaluated separately after it has an overlap-safe design.
+- Track first-audio latency, total speech duration, scheduled vs measured overlap, simultaneous voiced milliseconds, clipping/limiter behavior, and Stop Trio interruption.
+- Once the text conversation loop is stable, run only one or two focused listening tests with real TTS voices: (1) a short natural interjection over the tail of another host, (2) a clean non-overlap exchange plus Stop Trio during speech. Evaluate intelligibility and whether overlap feels conversational rather than chaotic.
+- Keep the 32-word target optional. TTS listening and actual turn timing—not a word counter—should determine whether turns are too long.
+
+**Scope and runtime QA:** This was a read-only reference review plus isolated test execution. The On Air `app.py`, WebUI, compose files, and containers were not modified or restarted. No unrelated containers were stopped, started, or changed. The existing current On Air runtime remains text-only with no TTS or host-generation loop.
+
 ## 9. Implementation after model selection and personality design
 
 1. Keep local persona drafts v1–v3 unapproved until the user reviews the three voices and preferred spoken delivery. Do not assume any draft is final.
