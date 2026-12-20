@@ -25,16 +25,24 @@ Keep the project isolated from other Docker projects.
 ## Agreed first architecture
 
 Two containers only:
-- `llm-engine`: one quantized conversational model, exposed through a local API, with three logical request slots/contexts.
+- `llm-engine`: one quantized conversational model with direct NVIDIA GPU/CUDA access, exposed through a local API.
 - `personality-harness`: lightweight Python application that loads personality/topic cards, constructs prompts, manages host contexts, and provides a simple test playground/shared room.
 
-Use simple async primitives and an internal room/event abstraction. Avoid premature infrastructure.
+The harness calls the inference API directly. There is no application-level queue, broker, worker pool, or orchestration layer. Keep only the basic turn coordination needed to avoid conflicting host output. Let the inference backend manage its own execution constraints.
+
+## Mandatory edit SOP
+
+Every agent/contributor follows:
+
+**STOP → DIAGNOSE → EDIT → SAVE → QA → RUN → OBSERVE → REPEAT**
+
+Pause before editing; inspect and diagnose the real issue; make the smallest direct change; save it; review and validate; run the affected component; inspect real outputs/logs; and repeat if observations show a problem. A simple hash/checksum check is enough for basic change detection. Do not over-engineer. Report what was actually tested and observed, and identify anything not verified.
 
 ## Model selection status
 
-No model has been finally selected or tested on the target hardware. Earlier candidates were discussed, but selection should be based on short-turn conversational fluency, grammar, context-following, personality controllability, and actual VRAM/latency under three logical sessions—not reasoning benchmarks.
+No model has been finally selected or tested on the target hardware. Selection should be based on short-turn conversational fluency, grammar, context-following, personality controllability, and actual VRAM/latency—not reasoning benchmarks.
 
-llama.cpp is a reasonable initial inference-server candidate, subject to validating the chosen model format and concurrency behavior.
+llama.cpp is a possible inference-server candidate, subject to validating the chosen model format and direct GPU behavior.
 
 ## Prompt design
 
@@ -50,17 +58,17 @@ Prompt iteration and versioning come before any weight fine-tuning.
 
 ## Next actions
 
-1. Inspect repository contents before changing implementation.
+1. Inspect repository contents and existing code before implementation.
 2. Establish personality-card and topic-card schemas.
-3. Build the two-container Compose baseline.
+3. Build the minimal two-container Compose baseline with GPU passthrough for inference.
 4. Implement prompt construction and an individual personality playground.
-5. Add three host sessions and shared room behavior.
+5. Add three host sessions and a simple shared room with direct inference calls.
 6. Test personality differentiation and natural conversation.
 7. Only after text quality is satisfactory, revisit TTS and EN/JA/Simplified-ZH captions.
 
 ## Deferred
 
-TTS engine/voice selection, translation model, subtitle synchronization, long-term memory design, automated research, vector database, and model fine-tuning are not first-milestone tasks.
+TTS engine/voice selection, translation model, subtitle synchronization, long-term memory design, automated research, vector database, queues/brokers, and model fine-tuning are not first-milestone tasks.
 
 ## Handover caution
 
