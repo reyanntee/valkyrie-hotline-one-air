@@ -456,6 +456,48 @@ These tests show the existing prebuffered playback scheduler can produce a contr
 
 **Scope and runtime QA:** This was a read-only reference review plus isolated test execution. The On Air `app.py`, WebUI, compose files, and containers were not modified or restarted. No unrelated containers were stopped, started, or changed. The existing current On Air runtime remains text-only with no TTS or host-generation loop.
 
+## 8C. WebUI-authoritative inference model lifecycle and TTS shortlist (2026-12-20)
+
+This session added the first real model lifecycle controls to the On Air WebUI. The conversation core, Director, Trio Start, persona-card activation, and TTS remain unimplemented.
+
+### Inference model lifecycle controls
+
+**Files changed locally:** `app.py`, `compose.yaml`, `web/index.html`; new focused tests: `tests/test_model_lifecycle.py`. These source/test changes remain local and were not committed to GitHub during this work session.
+
+- The default configured inference model is explicitly `gemma4:e4b` via `VALKYRIE_INFERENCE_MODEL`; the only selectable models are the approved `gemma4:e4b` and `nemotron-3.5-bolt:e4b`.
+- Runtime Control now has a model selector plus Load selected model and Unload inference model actions.
+- `POST /api/models/load` checks the allowlist and installed model list, unloads every other resident model first, then requests the chosen model with a five-minute keep-alive and confirms it in Ollama `/api/ps`.
+- `POST /api/models/unload` requests unload for every resident model and confirms that the provider is reachable and the loaded-model list is empty.
+- Model Lab shares the same operation lock. A Model Lab request and a load/unload request cannot intentionally overlap. Keep all GPU model work serialized on the 8 GB RTX 3060.
+- The UI reports actual provider state; it does not assume a request succeeded just because a button was pressed.
+- These are model lifecycle controls only. They do not start or stop a conversation loop, and Trio Start remains gated with HTTP 409.
+
+### Focused QA and observed runtime
+
+- `python -m py_compile app.py tests\\test_model_lifecycle.py` passed.
+- `python -m unittest discover -s tests -p 'test_*.py' -v` passed **13/13** (3 lifecycle tests plus 10 existing rewrite-mechanism tests). The lifecycle tests verify unload-before-switch, unloading all resident models, and rejecting an unapproved model name.
+- `docker compose config --quiet` passed.
+- The inline WebUI JavaScript passed `node --check`.
+- Rebuilt and recreated only `valkyrie-hotline-on-air-harness` using `docker compose up -d --build --no-deps personality-harness`. The Ollama container was not rebuilt or restarted.
+- Live test: `GET /health` returned `{"ok":true,"service":"personality-harness"}`. `POST /api/models/load` loaded `gemma4:e4b`; the API and Ollama `/api/ps` both confirmed exactly that model was resident. `POST /api/models/unload` returned success; a fresh `/api/ps` was empty. GPU memory after unload was 1,619 MiB used / 6,418 MiB free.
+- Final state: both On Air containers healthy; Gemma and Nemotron remain installed; no inference model loaded; Trio and Director stopped; Stop Trio latch active; TTS not configured. No unrelated containers were touched.
+
+### Expressive and fast local TTS shortlist
+
+No TTS model was downloaded, installed, loaded, or tested on this machine in this session. No TTS choice is final. Candidate descriptions below summarize upstream project/model claims; their latency numbers are not local RTX 3060 benchmarks.
+
+1. **First benchmark candidate — [Fun-CosyVoice3-0.5B-2512](https://huggingface.co/FunAudioLLM/Fun-CosyVoice3-0.5B-2512), from [FunAudioLLM/CosyVoice](https://github.com/FunAudioLLM/CosyVoice).** A promising match for expressive podcast speech: instruction control includes emotion, speaking rate and volume; it supports multilingual speech and streaming. The project advertises first-audio latency as low as 150 ms. Validate Windows/container setup, VRAM use, pronunciation, expressive range, streaming behavior and real-time factor locally before choosing it.
+2. **CPU fallback — [Kyutai Pocket TTS](https://github.com/kyutai-labs/pocket-tts).** A 100M-parameter streaming model intended to run on CPU, with voice cloning. Upstream reports roughly 200 ms to first audio and around 6x real time on a MacBook Air M4 using two CPU cores. Its emotional expressiveness needs listening evaluation; it may be a good way to avoid GPU contention with Gemma.
+3. **Secondary comparison — [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS), especially the 0.6B variants.** Offers streaming synthesis, voice design/cloning paths and natural-language style/emotion controls in supported variants; upstream advertises a very low first-packet latency. Check model/variant support for three suitable English voices, GPU memory, Windows runtime and actual voice quality before considering it.
+
+**Initial preference:** benchmark CosyVoice3 first for expressive control, with Pocket TTS as the CPU-only fallback. Do not infer that CosyVoice3 can coexist in VRAM with Gemma from parameter count alone. The future WebUI must own one serialized GPU lifecycle across inference and any GPU TTS engine: unload Gemma before GPU TTS load/use, and verify each transition. If Pocket TTS proves expressive enough, CPU inference may be operationally simpler. Keep TTS replaceable and text-only operation available.
+
+### TTS playback direction
+
+Keep one shared TTS engine and three host voice profiles. Reuse the earlier Project Freya overlap work only as a reference: prebuffered short clips, a shared browser audio context/mixer, per-host gain/pan, limiter, captions and playback receipts; one active voice by default and a maximum of two simultaneous voices. The prior synthetic-PCM overlap tests did not involve model-generated voices and are not proof of On Air TTS.
+
+After the text conversation loop is stable, compare one or two real-voice cases: a clean non-overlap exchange, and a brief natural two-host interjection followed by Stop Trio during speech. Measure time-to-first-audio, real-time factor, complete turn latency, pronunciation/intelligibility, overlap duration, pauses and cancellation. Do not optimize to a fixed 32-word cap.
+
 ## 9. Implementation after model selection and personality design
 
 1. Keep local persona drafts v1–v3 unapproved until the user reviews the three voices and preferred spoken delivery. Do not assume any draft is final.
@@ -465,9 +507,9 @@ These tests show the existing prebuffered playback scheduler can produce a contr
 5. Implement shared conversation history and transcript persistence, then validate the Context Builder: shared instructions + exactly one host personality + episode topic/research excerpt + recent group history + latest event + a short response instruction.
 6. Implement the lightweight Director: use direct mention/relevance/recent speaker/basic eligibility; allow hosts to choose whether to contribute. No forced round-robin and no extra LLM call solely to choose the next host.
 7. Route pending inbox events through the Director and implement clear pending → consumed/acknowledged behavior.
-8. Implement authoritative load/unload controls for the configured inference model and observe actual Ollama loaded state.
+8. **Completed:** implement authoritative inference-model load/unload controls, serialize them with Model Lab, and verify actual Ollama loaded state. Keep the configured default Gemma 4 E4B; Nemotron remains the fallback.
 9. Implement Trio Start only when conversation loop, cancellation, safe-stop handling, and truthful state reporting are real and testable.
-10. Add TTS after the text conversation loop is stable. Evaluate voice suitability, speech naturalness, time-to-first-audio, real-time factor/throughput, total turn latency, and stop/cancel behavior. Keep text-only operation available and do not compromise the one-model 8GB GPU constraint without measurements.
+10. Add TTS after the text conversation loop is stable. Benchmark Fun-CosyVoice3 0.5B first for expressive delivery; compare Pocket TTS as a CPU fallback and Qwen3-TTS 0.6B as a secondary option. Treat upstream latency claims as hypotheses, not local results. Serialize GPU lifecycle across inference and GPU TTS; measure memory, first-audio latency, real-time factor, total turn latency, voice differentiation, intelligibility and Stop Trio cancellation. Keep text-only operation available.
 11. After real text/TTS tests, decide whether any minimal cleanup is necessary. Start with deterministic whitespace/punctuation cleanup; avoid a second LLM pass unless a measured fluency issue justifies its latency and semantic risk.
 12. Keep TTS replaceable and optional; text-only operation must continue to work.
 
@@ -495,4 +537,4 @@ The latest local implementation and model artifacts are not automatically synchr
 
 ## 12. Minimal prompt for the next chat
 
-> Continue Valkyrie Hotline — On Air. Read the repository's latest `handover.md` first; it is the single source of truth. The initial base model is selected: `gemma4:e4b`; keep Nemotron 3.5 Bolt E4B installed as a fallback. Inspect the local project and follow STOP → DIAGNOSE → EDIT → SAVE → QA → RUN → OBSERVE → REPEAT. Persona drafts v1–v3 remain unapproved. Treat 32 words as an optional pacing reference, not a hard limit. Conditional same-model rewrite experiments v1/v2 are complete diagnostics and neither should be integrated as mandatory length enforcement; prioritize quick, natural dialogue over exact word counts. Review/approve the host cards, then implement the shared conversation core and lightweight Director. Once the text loop is stable, prioritize adding TTS and evaluate actual listening quality and end-to-end latency. Do not add a second resident model or disturb unrelated containers; do not claim Trio/Director runtime or TTS is implemented.
+> Continue Valkyrie Hotline — On Air. Read the repository's latest `handover.md` first; it is the single source of truth. The initial base model is selected: `gemma4:e4b`; keep Nemotron 3.5 Bolt E4B installed as a fallback. Authoritative WebUI load/unload controls are implemented and tested; current final state is no model loaded. Inspect the local project and follow STOP → DIAGNOSE → EDIT → SAVE → QA → RUN → OBSERVE → REPEAT. Persona drafts v1–v3 remain unapproved. Treat 32 words as an optional pacing reference, not a hard limit. Conditional same-model rewrite experiments v1/v2 are complete diagnostics and neither should be integrated as mandatory length enforcement; prioritize quick, natural dialogue over exact word counts. Review/approve the host cards, then implement the shared conversation core and lightweight Director. Once the text loop is stable, benchmark expressive local TTS: Fun-CosyVoice3 0.5B first, Pocket TTS as CPU fallback, Qwen3-TTS 0.6B as a secondary candidate. Test actual listening quality and end-to-end latency, not vendor claims. Do not add a second resident model or disturb unrelated containers; do not claim Trio/Director runtime or TTS is implemented.
