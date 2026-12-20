@@ -807,6 +807,28 @@ A separate short synthesis smoke test also exercised all three voice mappings an
 - Final docker compose ps: harness, Ollama and Pocket TTS healthy. Only harness and Pocket TTS were rebuilt/recreated in this rollout; Ollama stayed running; no other project containers were touched.
 - **Not verified:** user-perceived voice quality/clarity and actual no-gap browser playback. The user must play the On-air audio queue once and listen to the host transitions.
 
+## 8G. Final controlled three-host live QA exchange (2026-12-21)
+
+After the earlier deployment and look-ahead checks, a fresh controlled audience-question event was submitted through the live Director API while Trio was running. The event asked the hosts to propose one small, reversible test for the fictional evening market and to build naturally on one another.
+
+**Result: three host turns completed and the event reached `consumed`.** The sequence was Lenneth → Freya → Silmeria, using the deployed Fantine → Anna → Eve voice map. All three turns were saved with TTS metadata and WAV assets.
+
+| Host | Voice | Inference wall time | TTS synthesis | Audio duration | First audio |
+|---|---|---:|---:|---:|---:|
+| Lenneth | Fantine | 1.64 s | 9.00 s | 12.80 s | 138 ms |
+| Freya | Anna | 3.00 s | 10.88 s | 15.84 s | 128 ms |
+| Silmeria | Eve | 2.04 s | 9.37 s | 14.08 s | 127 ms |
+
+Look-ahead timing recorded text-completion-to-TTS-request waits of 0 ms, 6.07 s and 8.89 s, with text-completion-to-full-WAV-ready values of 9.05 s, 16.97 s and 18.27 s respectively. TTS remained single-flight. The next host's text generation occurred while the previous host's audio synthesis was being completed; the measured queue wait is included in the later readiness figures.
+
+All three audio endpoints returned HTTP 200. Each payload was checked and began with valid RIFF/WAVE headers; file sizes were approximately 1.23 MB, 1.52 MB and 1.35 MB. This verifies API delivery and WAV validity, not browser-level gapless playback or subjective voice quality.
+
+After the exchange, Trio and Director were stopped and the safe-stop latch was verified. Gemma remained resident immediately after Stop, as expected for the current lifecycle behavior; the explicit Runtime Control unload API was then called and verified. Final observed state: Trio stopped, Director stopped, stop latch enabled, no inference model resident, Pocket TTS ready on CPU, and all three containers healthy.
+
+The complete automated suite still passes **47/47**. Python compilation, inline WebUI JavaScript syntax, and `docker compose config --quiet` also pass. No source-code changes were needed for this test.
+
+**Remaining production gate:** the user must audition the new three-voice WAV queue in the browser, checking pronunciation, perceived clarity, character fit, pacing, and the audible transitions between turns. The browser requires an initial user Play gesture. Do not claim gapless playback or production approval until that listening check is accepted. Persona drafts v1–v3 remain unapproved, and real Twitch/YouTube ingestion and moderation remain unconnected.
+
 ## 9. Implementation after model selection and personality design
 
 1. Keep local persona drafts v1–v3 unapproved until the user reviews the three voices and preferred spoken delivery. Do not assume any draft is final.
