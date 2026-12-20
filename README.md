@@ -26,9 +26,11 @@ The voices remain distinct: Freya broadens the cultural/strategic view, Silmeria
 
 The important finding is that prompt-only word limits are not reliably enforced by Gemma. More prescriptive text increased prompt size but did not ensure concise output. Review the three local drafts before production approval. See `tests/multiturn_scorecard_v6_persona.md` for the transcript, scoring and detailed assessment.
 
-## Next design decision
+## Commentary rewrite experiment
 
-Test a separate, bounded commentary-length enforcement method rather than adding more persona prose. Options to measure include a shorter generation budget or a conditional same-model rewrite for responses above the target. It must preserve meaning, evidence and each host's voice, add no claims, and fail open to the original. Measure fluency, latency and truncation risk before integrating it into the live app.
+A separate local experiment tested conditional same-model rewriting for replies above 32 words. Free-paraphrase v1 was rejected because it inserted an accessibility-review claim that was not in the original reply. Extractive-only v2 rejected new or reordered words and correctly failed open on one unsafe candidate, but it still removed a distinct accessibility point from a Lenneth reply. Across two five-turn source transcripts, v2 brought 9/10 final replies to 32 words or fewer, but one remained unchanged after fail-open.
+
+**Neither version is approved for runtime use.** Lexical extractiveness is not enough to guarantee meaning coverage. The next step is a conservative meaning-preservation experiment across all three voices; when a safe concise version cannot be supported, preserve the original. See `tests/rewrite_mechanism_scorecard_v1_v2.md` for the transcripts, metrics and manual review. Persona cards remain unapproved drafts.
 
 ## Planned text polish
 
@@ -52,3 +54,5 @@ All implementation follows:
 **STOP → DIAGNOSE → EDIT → SAVE → QA → RUN → OBSERVE → REPEAT**
 
 Keep the deployment modular and local-first. Do not disturb other Docker projects, do not commit model weights or runtime data, and do not add unnecessary queues, brokers, vector databases, or agent frameworks.
+
+[executed on device: DESKTOP-IR5M3D2 (2755f902-32ca-4029-a26a-5a0dbbc2ad35)]
