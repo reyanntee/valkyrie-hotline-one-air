@@ -65,3 +65,9 @@ The user needs to play the On-air audio queue once and listen to all three voice
 Read **[handover.md](./handover.md)** for full references, event transcripts, metrics, Docker details, architecture and limitations. It remains the single source of truth.
 
 **SOP:** STOP → DIAGNOSE → EDIT → SAVE → QA → RUN → OBSERVE → REPEAT.
+
+## Final live verification (2026-12-21)
+
+A fresh controlled audience-question event completed three live host turns: Lenneth/Fantine → Freya/Anna → Silmeria/Eve. All three WAV endpoints returned HTTP 200 with valid RIFF/WAVE headers. TTS synthesis measured 9.00 s, 10.88 s and 9.37 s for 12.80 s, 15.84 s and 14.08 s of speech; first-audio timings were 138 ms, 128 ms and 127 ms. The event reached consumed status. Trio was stopped, the safe-stop latch verified, and Gemma explicitly unloaded using Runtime Control; no inference model remains resident. Pocket TTS is ready and all three containers are healthy.
+
+The 47-test suite, Python compilation, inline WebUI JavaScript syntax check, and Docker Compose validation pass. Remaining acceptance is a user browser audition of the queue and audible turn transitions; gapless playback and production voice approval are not yet accepted. See [handover.md](./handover.md), Section 8G, for full measurements and limitations.
