@@ -26,14 +26,21 @@ Changing and testing instructions or personality-card content without modifying 
 **Weight fine-tuning**  
 Training or adapting model parameters using data. This is not the same as editing prompts and is not part of the initial scope.
 
+**Direct GPU inference**  
+Running model inference through the container's NVIDIA/CUDA access, keeping model execution on the GPU as far as available VRAM permits rather than routing through an unnecessary CPU-only path.
+
+**Hash/checksum change check**  
+A simple comparison of file content hashes to determine whether a prompt or configuration changed. This is sufficient for basic change detection; elaborate watcher or synchronization systems are not required.
+
 ## Initial architecture terms
 
 - **Host / agent:** One of the three logical podcast personalities.
-- **Room / chatroom:** Shared event stream and transcript through which hosts and, later, the audience interact.
-- **Turn coordination:** Runtime rules for deciding who may speak and preventing conflicting output. It must not dictate what a host thinks.
+- **Room / chatroom:** Shared transcript/context through which hosts and, later, the audience interact.
+- **Turn coordination:** Minimal runtime behavior to avoid conflicting host output. It does not decide what a host thinks.
 - **Prompt playground:** A test interface for trying personality cards against repeatable conversation inputs.
 - **Episode memory:** Episode-scoped topic and conversation summary.
 - **Long-term memory:** Selected durable information from previous episodes, added only when useful.
+- **Application-level queue:** A separate buffering/scheduling layer between the harness and inference engine. Not part of the initial design.
 
 ## Hardware reference
 
@@ -54,4 +61,5 @@ Training or adapting model parameters using data. This is not the same as editin
 - External topic research supplies episode-specific knowledge.
 - Personality and topic are independent inputs.
 - Short, natural dialogue is the default.
-- Keep the first implementation deliberately small.
+- Prefer direct connections and simple checks.
+- Do not add infrastructure without a demonstrated need.
