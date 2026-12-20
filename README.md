@@ -53,7 +53,7 @@ Local Ollama API: http://127.0.0.1:11435
 
 ## Important status distinction
 
-The WebUI includes Overview, Live conversation, Model Lab, Episode topic, and Runtime control. Topic persistence, the Director input inbox, Stop Trio safe-state latch, and authoritative inference-model load/unload controls are implemented. Model switching unloads the prior model first, Model Lab is serialized with lifecycle actions, and actual Ollama loaded state is verified. The shared conversation core, active Director, Trio Start and live persona-card loading remain future work. TTS is not configured yet.
+The WebUI includes Overview, Live conversation, Model Lab, Episode topic, and Runtime control. Topic persistence, the Director input inbox, Stop Trio safe-state latch, and authoritative inference-model load/unload controls are implemented. Model switching unloads the prior model first; Model Lab unloads any resident inference model before its test and verifies it is unloaded afterward. Model Lab and lifecycle operations are serialized, and actual Ollama loaded state is verified. The shared conversation core, active Director, Trio Start and live persona-card loading remain future work. TTS is not configured yet.
 
 ## Handoff and development workflow
 
