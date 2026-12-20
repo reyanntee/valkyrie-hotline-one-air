@@ -3,8 +3,8 @@
 **Last updated:** 2026-12-20  
 **Project:** Valkyrie Hotline — On Air  
 **Repository:** https://github.com/reyanntee/valkyrie-hotline-one-air  
-**Current phase:** Foundation complete; base model selected (`gemma4:e4b`); two neutral and three persona-guided five-turn tests completed; three local persona-card drafts tested but not approved  
-**Next task:** Review persona drafts v1–v3 with the user, then test a separate, bounded commentary-length enforcement method. Prompt-only rules did not reliably keep outputs under 32 words. Do not integrate the cards until identity and delivery are approved; then implement the shared conversation core and lightweight Director using `gemma4:e4b`.
+**Current phase:** Foundation complete; `gemma4:e4b` selected; neutral and persona-guided five-turn tests completed; three persona-card drafts remain unapproved; conditional same-model rewrite v1/v2 experiments completed locally, with v2 still not safe for automatic use  
+**Next task:** Test a conservative meaning-coverage gate for extractive shortening. The v2 lexical gate prevented additions and reordered wording, but an accepted Lenneth rewrite removed a distinct accessibility point. Keep rewrites outside the live runtime; review persona drafts v1–v3 with the user before approving production cards.
 
 > **This file is the single source of truth for session handoffs.** At the end of each work session, update or replace this file with the latest verified state. A new chat should need only a short prompt telling it to read this file and continue. Do not create competing handoff documents unless there is a specific reason.
 
@@ -72,9 +72,12 @@ Two project containers are running:
 - `tests/multiturn_exchange_v5.json` — same scenario/cues/settings with persona v2 and softer spoken-length/evidence rules
 - `tests/multiturn_exchange_v6.json` — same scenario/cues/settings with persona v3 and a 32-word hard-limit instruction
 - `tests/run_multiturn_comparison.py` — standard-library sequential runner with per-turn metrics and unload verification
+- `tests/run_rewrite_experiment.py` and `tests/test_rewrite_mechanism.py` — isolated conditional Gemma rewrite experiment and focused unit tests; no live runtime integration
+- `tests/rewrite_mechanism_scorecard_v1_v2.md` — manual assessment and measured results for free-paraphrase v1 and extractive-only v2
 - `tests/multiturn_scorecard_template.md`, `tests/multiturn_scorecard_v2.md`, `tests/multiturn_scorecard_v3.md`, `tests/multiturn_scorecard_v4_persona.md`, and `tests/multiturn_scorecard_v6_persona.md` — shared rubric, neutral comparisons, and persona-guided evaluation
 - `data/conversation_suite_v1_results_complete_20261220.json` — local machine-readable seven-case results
 - `data/multiturn_v2_results_20261220.json` / `.csv`, `data/multiturn_v3_results_20261220.json` / `.csv`, and `data/multiturn_v4_results_20261220.json` / `.csv`, `data/multiturn_v5_results_20261220.json` / `.csv`, `data/multiturn_v6_results_20261220.json` / `.csv` — local five-turn results and per-turn variables; runtime test output is not committed
+- `data/rewrite_v1_results_20261220.json` / `.csv`, `data/rewrite_v2_results_20261220.json` / `.csv`, and `data/rewrite_v2_v5_results_20261220.json` / `.csv` — local isolated rewrite experiments; result outputs remain uncommitted
 - `models/ollama` — persistent model store; do not delete
 
 Local source files and model weights are on the Windows machine. Do not commit model weights, runtime data, or secrets to GitHub. The GitHub repository is documentation-focused at present; do not assume the local source implementation is already synchronized there.
@@ -383,21 +386,57 @@ Manual score details and complete transcript are in `tests/multiturn_scorecard_v
 **Boundary and QA:** these are controlled local Ollama API experiments, not the live Trio/Director. The runner applied exactly one active host card per turn while preserving shared history. Five generations completed without errors or truncations. Gemma was resident for turns 1–4 and unloaded after turn 5. Final runtime remained safe: harness ready, Trio/Director stopped, stop latch active, no Ollama model loaded; both On Air containers healthy. No TTS or unrelated project was touched.
 
 
+## 8A. Conditional commentary rewrite experiment (2026-12-20)
+
+A separate local runner and focused tests were created: `tests/run_rewrite_experiment.py` and `tests/test_rewrite_mechanism.py`. They read completed v5/v6 transcripts and rewrite only replies above 32 spoken words. They do not edit `app.py`, change the deployed harness, regenerate original host turns, or start TTS. Only `gemma4:e4b` was used; settings were 4K context, batch64, output cap64, temperature0.15, top_p0.9, repeat_penalty1.05, thinking off. The model ran sequentially and was confirmed unloaded after each batch.
+
+**Word-count convention:** the new runner counts contractions and hyphenated compounds as one word, and splits words joined by an unspaced em dash. This makes v6 Silmeria turn 5 count as 39 words, whereas the older manual count was 37. The earlier scorecard's historical value is left intact; use the new runner's consistent counter when comparing rewrite results.
+
+### v1 — free paraphrase, length gate only
+
+v1 used three rewrite calls on the v6 transcript; two already compliant turns passed through. All five final replies met the 32-word limit (original total176 words; final141). However, direct review found an added pending-accessibility-review claim in turn5 and loss of the meaningful word “interactive” in turn1. The broad, weakly grounded claims in Freya's turn4 remained. **Reject v1: word count alone is not a safe acceptance gate.**
+
+Result files: `data/rewrite_v1_results_20261220.json` and `.csv`.
+
+### v2 — extractive-only rewrite and fail-open
+
+v2 instructed the model to delete words only. The code verifies that every candidate word appears verbatim in the original and in the same order. It rejects new/rephrased/reordered words, empty output, cutoff/token-cap output, and over-limit candidates. Rejected candidates keep the untouched original.
+
+**Run A, v6 source:** 3 rewrite attempts, 3 accepted; 2 pass-through; final word counts29/30/32/27/24, all five within32. Original total176 words, final142. Freya turn1 retained the preservation constraint and interactive-installation point. Freya turn4 and Silmeria turn5 lost concrete examples, making the shortened turns less anchored.
+
+Result files: `data/rewrite_v2_results_20261220.json` and `.csv`.
+
+**Run B, v5 source:** all five replies exceeded32. Four rewrites were accepted and one failed open. Final word counts23/29/20/22/39; four of five were within32. Original total185 words, final133. The key failure was Lenneth turn3: the accepted extractive version removed the distinct point about a design welcoming a wide range of people comfortably. Silmeria turn2 became less natural after its qualifying phrase was cut. Freya turn4 lost the precedent idea. Silmeria turn5 changed/rephrased words; the validator correctly rejected it and kept the original 39-word response.
+
+Result files: `data/rewrite_v2_v5_results_20261220.json` and `.csv`.
+
+### Combined v2 observation
+
+Across both transcripts: 10 source turns, 8 rewrite attempts, 7 accepted, 2 pass-through and 1 fail-open. Nine of ten final turns met32 words. Total length fell from361 to275 words (86 fewer; 23.8%). Warm rewrite request overhead was approximately0.81 seconds per attempted rewrite, excluding two cold loads of42.95 and40.57 seconds. Both runs verified the model unloaded. All requests ended normally below the64-token output cap.
+
+**Decision:** v2 is safer than v1 against additions, but lexical extractiveness does not guarantee that important clauses or distinct ideas survive deletion. Do not integrate v1 or v2 in the live runtime. Next experiment must add conservative meaning-coverage checks for distinct points, examples, qualifiers, callbacks and questions, across all three voices; if a safe concise reply cannot be supported, fail open. Manual transcript review is still required.
+
+**QA and runtime:** `py_compile` passed; focused unit tests passed10/10. Both Valkyrie containers remained healthy and `/health` returned ok. Ollama `/api/ps` was empty after each batch. `app.py` and `tests/run_multiturn_comparison.py` were not modified. No unrelated project/container or TTS was touched.
+
+Detailed side-by-side review: `tests/rewrite_mechanism_scorecard_v1_v2.md`.
+
 ## 9. Implementation after model selection and personality design
 
-1. Review local persona drafts v1–v3 with the user and confirm the defining traits and preferred spoken delivery for each host. Do not assume any draft is final.
-2. Keep the distinct perspectives, but do not add more prose to chase length: prompt-only 32-word instructions were not reliable (v6: only 2/5 turns complied).
-3. Run a separate bounded commentary-length enforcement experiment—e.g. lower output budget or a conditional same-model rewrite for overlong drafts. Evaluate grammar, meaning preservation, evidence fidelity, latency and cut-off risk; fail open to the original text.
-4. After review, create concise, approved, versioned production cards. Keep interests optional and style distinct without catchphrases.
-5. Integrate approved cards into the Context Builder so exactly one active host card is applied per generation, alongside shared instructions, episode topic/research, recent group history and latest event.
-6. Implement shared conversation history and transcript persistence.
-7. Build/validate the Context Builder: shared instructions + exactly one host personality + episode topic/research excerpt + recent group history + latest event + concise response target.
-8. Implement the lightweight Director: use direct mention/relevance/recent speaker/basic eligibility; allow hosts to choose whether to contribute. No forced round-robin and no extra LLM call solely to choose the next host.
-9. Route pending inbox events through the Director and implement clear pending → consumed/acknowledged behavior.
-10. Implement authoritative load/unload controls for the configured inference model and observe actual Ollama loaded state.
-11. Implement Trio Start only when conversation loop, cancellation, safe-stop handling, and truthful state reporting are real and testable.
-12. Add a minimal end-of-turn text-polishing step after host generation and before transcript/TTS delivery. Start with deterministic whitespace/punctuation cleanup; only add a constrained same-model grammar/fluency proofread if measured examples justify it. Preserve raw and polished text separately, make no factual or substantive changes, and fail open to the raw output.
-13. Add replaceable TTS only after text conversation is stable.
+1. Keep local persona drafts v1–v3 unapproved until the user reviews the three voices and preferred spoken delivery. Do not assume any draft is final.
+2. Prompt-only length instructions are not reliable: v6 exceeded 32 words on three of five turns under the original manual counting convention.
+3. A separate conditional same-model rewrite experiment has now been run. v1 free paraphrase could add a fact (it inserted the pending accessibility review into a reply); reject it. v2 extractive-only shortening rejects new/reordered words and fails open, but an accepted Lenneth rewrite removed a distinct accessibility point. It shortened 9/10 replies across two source transcripts, with one fail-open, but is not safe for automatic runtime use.
+4. Next, test a conservative meaning-coverage gate across examples from all three hosts. It must retain distinct points, qualifiers, concrete examples, callbacks and useful questions. If a safe concise output cannot be shown, fail open to the original. Treat lexical subsequence checks as necessary but not sufficient; human review remains required.
+5. Keep rewrite and polish stages outside the live runtime until meaning, evidence, voice, fluency and latency have been reviewed. Do not integrate current v1/v2 results as production behavior.
+6. After the user reviews the drafts, create concise, approved, versioned production cards. Keep interests optional and style distinct without catchphrases.
+7. Integrate approved cards into the Context Builder so exactly one active host card is applied per generation, alongside shared instructions, episode topic/research, recent group history and latest event.
+8. Implement shared conversation history and transcript persistence.
+9. Build/validate the Context Builder: shared instructions + exactly one host personality + episode topic/research excerpt + recent group history + latest event + concise response target.
+10. Implement the lightweight Director: use direct mention/relevance/recent speaker/basic eligibility; allow hosts to choose whether to contribute. No forced round-robin and no extra LLM call solely to choose the next host.
+11. Route pending inbox events through the Director and implement clear pending → consumed/acknowledged behavior.
+12. Implement authoritative load/unload controls for the configured inference model and observe actual Ollama loaded state.
+13. Implement Trio Start only when conversation loop, cancellation, safe-stop handling, and truthful state reporting are real and testable.
+14. Add a minimal end-of-turn text-polishing step only after the response-generation path is stable. Start with deterministic whitespace/punctuation cleanup; preserve raw and polished text separately and fail open. A constrained same-model rewrite/proofread requires a separately validated meaning-preservation gate first.
+15. Add replaceable TTS only after text conversation is stable.
 
 ## 10. Architecture constraints to preserve
 
@@ -422,4 +461,6 @@ The latest local implementation and model artifacts are not automatically synchr
 
 ## 12. Minimal prompt for the next chat
 
-> Continue Valkyrie Hotline — On Air. Read the repository's latest `handover.md` first; it is the single source of truth. The initial base model is selected: `gemma4:e4b`; keep Nemotron 3.5 Bolt E4B installed as a fallback. Inspect the local project and follow STOP → DIAGNOSE → EDIT → SAVE → QA → RUN → OBSERVE → REPEAT. Next, review local persona drafts v1–v3 with the user. The v5/v6 runs showed that prompt-only rules did not reliably enforce the 32-word ceiling (v6 average 34.8 words; only 2/5 compliant). Test a separate bounded response-length enforcement method, measuring fluency, meaning/evidence preservation, latency and truncation risk. Approve production cards only after review, then integrate them into the Context Builder and implement the shared conversation core and lightweight Director. Keep the minimal meaning-preserving end-of-turn grammar/fluency polish as a later stage; do not add a second resident model. Do not disturb unrelated containers or claim Trio/Director runtime or TTS is implemented.
+> Continue Valkyrie Hotline — On Air. Read the repository's latest `handover.md` first; it is the single source of truth. The initial base model is selected: `gemma4:e4b`; keep Nemotron 3.5 Bolt E4B installed as a fallback. Inspect the local project and follow STOP → DIAGNOSE → EDIT → SAVE → QA → RUN → OBSERVE → REPEAT. Persona drafts v1–v3 remain unapproved. Prompt-only 32-word rules were unreliable. Separate rewrite experiments were run: free-paraphrase v1 could add facts and was rejected; extractive v2 prevented new/reordered words but still deleted an important Lenneth accessibility point. Do not integrate either version. Next, test conservative meaning coverage and fail-open behavior across all three voices; then review the persona drafts with the user. Only integrate a validated rewrite stage and approved cards into the Context Builder. Continue with the shared conversation core and lightweight Director. Do not add a second resident model or disturb unrelated containers; do not claim Trio/Director runtime or TTS is implemented.
+
+[executed on device: DESKTOP-IR5M3D2 (2755f902-32ca-4029-a26a-5a0dbbc2ad35)]
