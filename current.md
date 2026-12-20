@@ -25,7 +25,9 @@ It does not need to be an expert researcher, a broad knowledge model, or a long-
 - Personality cards are persistent and separate from episode-specific topic cards.
 - Recent shared conversation is included in prompt context.
 - A shared room/chatroom carries host messages and, later, audience messages.
-- Runtime coordination handles turn-taking and resource scheduling without dictating dialogue content.
+- Runtime coordination handles only basic turn-taking; no application-level queue system.
+- The harness calls the inference API directly.
+- Model inference should use the NVIDIA GPU directly through Docker GPU passthrough and CUDA-capable inference.
 
 ## Hardware and deployment target
 
@@ -39,16 +41,26 @@ It does not need to be an expert researcher, a broad knowledge model, or a long-
 ## Initial scope
 
 Start with only two containers:
-1. `llm-engine`: one shared quantized conversational model served through an API.
+1. `llm-engine`: one shared quantized conversational model with direct GPU access, served through a local API.
 2. `personality-harness`: Python application for loading cards, building prompts, managing three host contexts, and testing/chatroom interaction.
 
-Do not add TTS, translation, vector search, Redis, external message brokers, or elaborate agent frameworks in the first milestone.
+Connect the harness directly to the inference API. Do not add an application-level queue, broker, worker pool, or scheduling subsystem.
+
+Do not add TTS, translation, vector search, Redis, external message brokers, file-watcher infrastructure, or elaborate agent frameworks in the first milestone.
+
+## Change workflow
+
+All implementation and editing must follow:
+
+**STOP → DIAGNOSE → EDIT → SAVE → QA → RUN → OBSERVE → REPEAT**
+
+Use the smallest direct edit, perform focused QA, run the affected component, inspect actual behavior/logs, and repeat if needed. A simple hash/checksum is sufficient for a basic change check; do not over-engineer change tracking. See `instructions.md` for the full SOP.
 
 ## Model status
 
 No final model has been benchmarked or locked in. Earlier discussion considered conversational 4B-class candidates and llama.cpp as an inference option, but model selection must be validated against the short-turn dialogue target and the RTX 3060 8 GB memory budget.
 
-Do not treat a model's advertised quantized file size as its full runtime VRAM requirement. Test context/KV cache and concurrent request behavior.
+Do not treat a model's advertised quantized file size as its full runtime VRAM requirement. Test context/KV cache and actual inference behavior on GPU.
 
 ## Future requirements
 
@@ -61,10 +73,10 @@ Do not treat a model's advertised quantized file size as its full runtime VRAM r
 
 1. Inspect the existing repository structure and preserve any existing project conventions or implementation.
 2. Define a concise personality-card schema and a separate topic-card schema.
-3. Create the minimal Docker Compose setup for the shared inference server and harness, isolated under this project.
+3. Create the minimal two-container Compose setup with NVIDIA GPU access for the inference service.
 4. Implement a prompt builder using shared instructions + personality card + topic card + recent conversation.
 5. Add a small playground to test one host at a time with repeatable inputs.
-6. Add three logical host sessions and a simple shared room.
+6. Add three logical host sessions and a simple shared room with direct inference calls.
 7. Evaluate grammar, naturalness, context retention, brevity, personality differentiation, and repetition before adding media features.
 
 ## Non-goals for the first milestone
@@ -72,6 +84,6 @@ Do not treat a model's advertised quantized file size as its full runtime VRAM r
 - Maximum reasoning or factual benchmark performance.
 - Built-in autonomous web research.
 - Three separate model instances.
+- Application-level queues, brokers, worker orchestration, or elaborate event infrastructure.
 - Model weight fine-tuning.
 - TTS and multilingual translation.
-- Complex distributed infrastructure.
