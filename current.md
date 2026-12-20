@@ -1,7 +1,7 @@
 # Current project status
 
 **Project:** Valkyrie Hotline — On Air  
-**Status:** Local two-container foundation running; initial base model selected (gemma4:e4b). Two neutral base-model comparisons and three persona-guided five-turn tests completed. Conditional rewrite experiments v1/v2 completed as diagnostics only; neither is planned as mandatory runtime word-count enforcement.  
+**Status:** Local two-container foundation running; initial base model selected (gemma4:e4b). Two neutral base-model comparisons and three persona-guided five-turn tests completed. Conditional rewrite experiments v1/v2 completed as diagnostics only. TTS/overlap reference review completed; two isolated synthetic-PCM overlap tests passed against the older Project Freya browser playback scheduler. On Air itself remains text-only.  
 **Last updated:** 2026-12-20
 
 ## Current state
@@ -17,11 +17,15 @@
 - Rewrite v1 (free paraphrase) could add an unsupported detail; rewrite v2 (extractive-only) could still remove a distinct point. Both are diagnostic experiments only; do not add a mandatory rewrite just to meet a word count.
 - Detailed experiment review: tests/rewrite_mechanism_scorecard_v1_v2.md. Local runner/tests and raw JSON/CSV remain on the Windows machine and are not committed.
 - Topic persistence, Director inbox input, and Stop Trio safe-state latch are implemented.
-- Conversation core, Director consumption/routing, Trio Start, live persona-card loading, authoritative model controls, and TTS are not implemented.
+- Conversation core, Director consumption/routing, Trio Start, live persona-card loading, authoritative model controls, and TTS are not implemented. The external reference tests did not integrate TTS into On Air.
+
+## TTS overlap reference test result
+
+The read-only Project Freya reference uses one shared TTS engine with per-host profiles and a prebuffered browser mixer that permits up to two simultaneous voices. Two isolated synthetic-PCM tests passed: scheduler unit test (520 ms estimated voiced overlap; third speaker rejected) and headless-browser playback (both clips completed; 480 ms estimated voiced overlap). The incremental streaming path explicitly disallows overlap. These tests validate playback scheduling only—not actual TTS voice quality or the On Air runtime. No external container was started or changed. See `handover.md` Section 8B.
 
 ## Next action
 
-Review persona drafts v1–v3 with the user, then implement the shared conversation core and lightweight Director. Once text generation and turn-taking are stable, add TTS and judge pacing with real spoken output: listening quality, time-to-first-audio, total turn latency, real-time factor/throughput, and interruption/stop behavior. Do not optimize for a fixed word count.
+Review persona drafts v1–v3 with the user, then implement the shared conversation core and lightweight Director. Once text generation and turn-taking are stable, integrate one shared TTS engine with distinct host profiles and a two-speaker overlap-capable mixer. Validate with one or two real-voice listening tests and Stop Trio interruption. Judge pacing by intelligibility and listening quality, not a fixed word count.
 
 ## Single source of truth for continuation
 
