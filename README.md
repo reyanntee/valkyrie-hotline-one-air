@@ -4,16 +4,11 @@ Local-first, conversation-driven AI podcast runtime for three distinct hosts: Fr
 
 ## Current phase
 
-The local two-container foundation and WebUI are running. The project is evaluating only two shared conversational base models:
+The local two-container foundation and WebUI are running. The project is evaluating only two shared conversational base models: Nemotron 3.5 Bolt E4B and Gemma 4 E4B. Qwen 3.5 is excluded.
 
-- Nemotron 3.5 Bolt E4B
-- Gemma 4 E4B
+## First matched evaluations
 
-Qwen 3.5 is excluded from this project's current model comparison.
-
-## First matched conversational evaluation
-
-The first fixed seven-case suite is complete: 14 successful generations, seven for each model. Average generation throughput was 48.28 tokens/s for Nemotron and 60.54 tokens/s for Gemma; average cold load was 58.74 s and 52.06 s respectively. Initial qualitative observations show different strengths, but there is no final model winner yet. The next evaluation pass will use more prompt variants and a true sequential 3–5-turn exchange.
+The fixed seven-case suite produced 14 successful generations (seven per model). A separate true sequential five-turn shared-history exchange is complete for each model. In the corrected exchange, Gemma scored 85.5/100 and Nemotron 82.0/100 on the manual weighted quality rubric. Aggregate generation rates were nearly tied (65.14 vs 64.25 tokens/s); Gemma cold-loaded about 3.9 seconds faster. The quality gap is too small to lock the model, so the next step is a second five-turn scenario before selection.
 
 Local WebUI: http://127.0.0.1:18780  
 Local Ollama API: http://127.0.0.1:11435
