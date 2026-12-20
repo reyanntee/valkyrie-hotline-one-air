@@ -3,8 +3,8 @@
 **Last updated:** 2026-12-20  
 **Project:** Valkyrie Hotline — On Air  
 **Repository:** https://github.com/reyanntee/valkyrie-hotline-one-air  
-**Current phase:** Foundation complete; first matched conversational evaluation suite completed  
-**Next task:** Expand evaluation with varied prompt samples and a true sequential 3–5-turn exchange. Then define the hosts’ distinct personalities with the user before implementing the shared conversation core and lightweight Director.
+**Current phase:** Foundation complete; seven-case suite and first true five-turn shared-history comparison completed  
+**Next task:** Run a second, different five-turn scenario with the same variables before selecting the base model. Then define the hosts’ distinct personalities with the user before implementing the shared conversation core and lightweight Director.
 
 > **This file is the single source of truth for session handoffs.** At the end of each work session, update or replace this file with the latest verified state. A new chat should need only a short prompt telling it to read this file and continue. Do not create competing handoff documents unless there is a specific reason.
 
@@ -64,7 +64,12 @@ Two project containers are running:
 - `tests/conversation_suite_v1.json` — fixed seven-case matched prompt fixture
 - `tests/run_conversation_suite.ps1` — sequential Model Lab runner with unload checks and named-case continuation
 - `tests/scorecard_v1.md` — qualitative first-pass evaluation
-- `data/conversation_suite_v1_results_complete_20261220.json` — local machine-readable results; runtime test output is not committed
+- `tests/multiturn_exchange_v1.json` — first diagnostic five-turn fixture (speaker-prefix/truncation issue; not used for final scoring)
+- `tests/multiturn_exchange_v2.json` — corrected five-turn shared-history fixture
+- `tests/run_multiturn_comparison.py` — standard-library sequential runner with per-turn metrics and unload verification
+- `tests/multiturn_scorecard_template.md` and `tests/multiturn_scorecard_v2.md` — scoring rubric and completed comparison
+- `data/conversation_suite_v1_results_complete_20261220.json` — local machine-readable seven-case results
+- `data/multiturn_v2_results_20261220.json` and `.csv` — local five-turn results and per-turn variables; runtime test output is not committed
 - `models/ollama` — persistent model store; do not delete
 
 Local source files and model weights are on the Windows machine. Do not commit model weights, runtime data, or secrets to GitHub. The GitHub repository is documentation-focused at present; do not assume the local source implementation is already synchronized there.
@@ -194,32 +199,56 @@ Inspect before editing. Make the smallest targeted change. Save; validate syntax
 
 See local `SOP.md` and repository `instructions.md` / `agents.md`.
 
-## 8. Completed evaluation v1 and remaining evaluation work
+## 8. Matched evaluation status and next step
 
-The first fixed conversational grammar suite is complete. The prompt fixture, local runner, and manual scorecard are in the local `tests/` directory. Only Nemotron 3.5 Bolt E4B and Gemma 4 E4B were tested; Qwen remains excluded.
+### Fixed seven-case suite v1
 
-- Seven matched cases, 14 successful model generations (seven per model).
-- Identical prompt, research excerpt, 4,096 context, batch 64, 64-token output cap, temperature 0.8, top_p 0.9, repeat_penalty 1.05, thinking disabled, and native model acceleration.
-- Models were run one at a time. The runner checked actual harness/Ollama loaded state after each response; all 14 successful runs ended with no model loaded.
-- One initial Nemotron runner load failed at case 04 (HTTP 504 after an Ollama model-loader exit). One isolated retry succeeded with the same settings. Preserve this failure/recovery in the record; do not hide it or treat it as a recurring fault.
-- Average throughput: Nemotron 48.28 tokens/s; Gemma 60.54 tokens/s. Average cold load: Nemotron 58.74 s; Gemma 52.06 s.
-- Initial qualitative impression: Gemma was smoother on the continuity and playful examples; Nemotron integrated the supplied seven-day research fact more accurately and was generally more concise. Both handled the unknown-ingredients prompt without asserting unsupported facts.
-- No permanent model winner is selected. Review `tests/scorecard_v1.md` locally for the case and criterion notes.
+The first fixed conversational grammar suite is complete. It produced **14 successful generations: seven per candidate**, covering casual banter, four prior turns of continuity context, playful disagreement, topic transition, supplied research, uncertainty, and natural brevity.
 
-### Important evaluation boundary
+| Model | Average cold load | Mean per-run generation rate |
+|---|---:|---:|
+| Nemotron 3.5 Bolt E4B | 58.74 s | 48.28 tokens/s |
+| Gemma 4 E4B | 52.06 s | 60.54 tokens/s |
 
-The continuity prompt contained four prior speaker turns and asked for the next reply in one API call. This verified context use, not an actual sequential multi-request 3–5-turn live exchange. The suite also contains one prompt per category, so the sample is not broad enough to choose a final model.
+One initial Nemotron load attempt failed during case 04 when Ollama's llama-server exited while loading a tensor. One isolated retry succeeded with unchanged settings; the failure and recovery remain recorded locally. The seven-case scorecard is `tests/scorecard_v1.md`.
 
-### Immediate next task
+### True sequential five-turn exchange v2 (2026-12-20)
 
-1. Add several prompt variants for the categories with meaningful differences (continuity, research grounding, uncertainty, and spontaneous dialogue).
-2. Run a true sequential 3–5-turn exchange: carry each generated reply into the next turn's shared history, keep the same approved settings, and compare the two models in separate sequential runs.
-3. Keep the evaluation manual and transparent. Record cold load separately from generation throughput; do not score host differentiation before personality cards exist.
-4. After the next evaluation pass, work with the user to define Freya, Silmeria, and Lenneth's distinct personalities. Do not invent their traits.
-5. Keep 4K unless an observed prompt/history composition demonstrates truncation. Do not add TTS during model evaluation.
+A five-generated-turn exchange was completed for each candidate using the same fictional episode notes, same system prompt, same five speaker cues, and same sampling settings. Each generated response was appended as an assistant message; the next API call included the full conversation history plus the next speaker cue. Speaker labels are stored separately rather than injected into the generated text. Host names are neutral labels only; no personality cards were used.
 
-Do not implement the conversation runtime merely to make the test appear live; the sequential exchange can remain a controlled evaluation harness exercise until the conversation core is deliberately implemented.
-## 9. Implementation after the next evaluation and personality design
+**Test settings:** 4,096 context; batch 64; output cap 96 tokens (raised from 64 because a diagnostic v1 turn reached the old cap mid-sentence); temperature 0.8; top_p 0.9; repeat_penalty 1.05; thinking disabled. Each model stayed resident for its own five turns and was unloaded after turn 5. Only one candidate was loaded at a time. The existing Model Lab endpoint, app.py, Compose files, and live runtime were not changed.
+
+| Variable | Nemotron 3.5 Bolt E4B | Gemma 4 E4B |
+|---|---:|---:|
+| Manual weighted quality score | 82.0 / 100 | 85.5 / 100 |
+| Cold load | 50.78 s | 46.90 s |
+| Aggregate generation rate | 64.25 tokens/s | 65.14 tokens/s |
+| Mean per-turn generation rate | 64.93 tokens/s | 65.88 tokens/s |
+| Total generation time | 2.335 s | 3.117 s |
+| Prompt tokens, first → final turn | 372 → 709 | 372 → 764 |
+| Total prompt tokens processed over five requests | 2,707 | 2,819 |
+| Total output tokens | 150 | 203 |
+| Resident turns 1–4 / unloaded after turn 5 | Yes / Yes | Yes / Yes |
+
+**Qualitative interpretation:** Gemma was slightly smoother at callbacks and turn-to-turn linkage, especially when using the eight-of-twelve repaired-items fact and carrying it into the neighbourhood-value turn. Nemotron was more concise and preserved the monthly-versus-undecided-weekly-expansion distinction well. Both stayed grammatical, kept speculative ideas hedged, had no factual contradictions, and avoided unsupported confident claims in this exchange. Both ended with useful follow-up questions.
+
+**GPU observation:** first-turn snapshots showed about 6,760 MiB total GPU memory used with Nemotron resident and 5,969 MiB with Gemma resident; idle use immediately before the test was about 1,479 MiB. This suggests Gemma left roughly 0.8 GiB more headroom in this run, but these are single snapshots, not controlled peak-memory measurements.
+
+The weighted quality gap is only **3.5 points** (Gemma ahead), below the five-point threshold for selecting a permanent winner from one exchange. Aggregate generation rates are effectively tied (difference 0.89 tokens/s); Gemma cold-loaded about 3.9 seconds faster. The completed manual scorecard is `tests/multiturn_scorecard_v2.md`; the reusable variables/rubric are in `tests/multiturn_scorecard_template.md`.
+
+### Diagnostic v1 note
+
+The first five-turn diagnostic run used speaker-prefixed assistant history, which induced repeated speaker labels in generated dialogue, and one Gemma response reached the 64-token cap mid-thought. Its raw JSON/CSV are retained locally for transparency, but it is **not used for the v2 quality score**. V2 removed labels from message content, instructed the model to output spoken words only, and increased the test-only output cap to 96.
+
+### Next action
+
+1. Run one more different five-turn shared-history scenario (for example, a gentle disagreement and a transition driven by an uncertain research fact) with the same v2 method, settings, and scored variables.
+2. Combine the two five-turn quality scores and factual-integrity observations. Gemma is the current provisional leader, not a final winner.
+3. After the second scenario, decide the base model with the user. Do not score host differentiation until personality cards have been designed.
+4. Then work with the user to define Freya, Silmeria, and Lenneth's distinct personalities before implementing the shared conversation core and lightweight Director.
+
+**Boundaries:** The largest prompt in this five-turn scenario was 764 tokens; 4K context was ample for this short test but this does not prove capacity for a long live transcript plus personality cards. This was a controlled evaluation using sequential Ollama API calls, not the functioning live trio or Director runtime. The raw JSON/CSV and all local model outputs remain in `data/` and must not be committed.
+## 9. Implementation after model selection and personality design
 
 1. Work with the user to define the distinct personalities of Freya, Silmeria, and Lenneth. Do not invent their traits.
 2. Create concise, versioned personality cards.
@@ -254,4 +283,4 @@ The latest local implementation and model artifacts are not automatically synchr
 
 ## 12. Minimal prompt for the next chat
 
-> Continue Valkyrie Hotline — On Air. Read the repository's latest `handover.md` first; it is the single source of truth. Inspect the local project and follow STOP → DIAGNOSE → EDIT → SAVE → QA → RUN → OBSERVE → REPEAT. Continue the matched Nemotron 3.5 Bolt E4B vs Gemma 4 E4B evaluation with varied prompts and a true sequential 3–5-turn exchange; Qwen remains excluded. Then define the three hosts' personalities with the user before implementing the shared conversation core and lightweight Director. Do not disturb unrelated containers or claim Trio/Director runtime or TTS is implemented.
+> Continue Valkyrie Hotline — On Air. Read the repository's latest `handover.md` first; it is the single source of truth. Inspect the local project and follow STOP → DIAGNOSE → EDIT → SAVE → QA → RUN → OBSERVE → REPEAT. Run a second five-turn shared-history scenario comparing only Nemotron 3.5 Bolt E4B and Gemma 4 E4B with the existing v2 variables, then combine scores before choosing the base model. After that, define the three hosts' personalities with the user and proceed to the shared conversation core and lightweight Director. Do not disturb unrelated containers or claim Trio/Director runtime or TTS is implemented.
