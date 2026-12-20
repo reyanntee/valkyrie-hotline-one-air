@@ -4,12 +4,16 @@ Local-first, conversation-driven AI podcast runtime for three distinct hosts: Fr
 
 ## Current phase
 
-The local two-container foundation and WebUI are running. The project is currently evaluating two shared conversational base models:
+The local two-container foundation and WebUI are running. The project is evaluating only two shared conversational base models:
 
 - Nemotron 3.5 Bolt E4B
 - Gemma 4 E4B
 
 Qwen 3.5 is excluded from this project's current model comparison.
+
+## First matched conversational evaluation
+
+The first fixed seven-case suite is complete: 14 successful generations, seven for each model. Average generation throughput was 48.28 tokens/s for Nemotron and 60.54 tokens/s for Gemma; average cold load was 58.74 s and 52.06 s respectively. Initial qualitative observations show different strengths, but there is no final model winner yet. The next evaluation pass will use more prompt variants and a true sequential 3–5-turn exchange.
 
 Local WebUI: http://127.0.0.1:18780  
 Local Ollama API: http://127.0.0.1:11435
@@ -28,4 +32,4 @@ All implementation follows:
 
 **STOP → DIAGNOSE → EDIT → SAVE → QA → RUN → OBSERVE → REPEAT**
 
-Keep the deployment modular and local-first. Do not disturb unrelated Docker projects, do not commit model weights or runtime data, and do not add unnecessary queues, brokers, vector databases, or agent frameworks.
+Keep the deployment modular and local-first. Do not disturb other Docker projects, do not commit model weights or runtime data, and do not add unnecessary queues, brokers, vector databases, or agent frameworks.
