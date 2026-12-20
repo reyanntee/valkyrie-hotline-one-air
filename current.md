@@ -1,7 +1,7 @@
 # Current project status
 
 **Project:** Valkyrie Hotline — On Air  
-**Status:** Local two-container foundation running; seven-case suite and two true five-turn shared-history comparisons completed. Initial base model selected: `gemma4:e4b`.  
+**Status:** Local two-container foundation running; initial base model selected (`gemma4:e4b`). Two neutral five-turn comparisons and one persona-guided five-turn test completed.  
 **Last updated:** 2026-12-20
 
 ## Current state
@@ -10,26 +10,25 @@
 - Project-specific Ollama API: http://127.0.0.1:11435
 - Containers: `valkyrie-hotline-on-air-harness` and `valkyrie-hotline-on-air-ollama`; both healthy at final verification.
 - Hardware: RTX 3060 8 GB, Ryzen 7 5800X, 32 GB RAM.
-- Only comparison candidates: `nemotron-3.5-bolt:e4b` and `gemma4:e4b`. Qwen 3.5 is excluded.
-- Fixed seven-case evaluation: 14 successful generations, seven per model.
-- Two five-turn shared-history scenarios completed: 10 generations per candidate across two different fictional topics, with matched settings and the same manual rubric.
-- Two-scenario mean manual quality score: Gemma 4 E4B 84.25/100; Nemotron 3.5 Bolt E4B 82.50/100. Gemma's 1.75-point lead is modest, not statistically conclusive, but it showed stronger conversational linkage and social warmth.
-- Pooled generation rates are effectively tied: Gemma 66.39 tokens/s; Nemotron 65.66 tokens/s. Mean cold load across the two scenarios: Gemma 43.18 s; Nemotron 54.51 s.
-- First-turn GPU snapshots showed approximately 0.7–0.8 GiB more headroom with Gemma; these are not controlled peak-memory measurements.
-- **Initial base model selected: `gemma4:e4b`.** Keep Nemotron installed as a fallback.
-- Both models were resident only during their own turns 1–4 and verified unloaded after turn 5 in each scenario.
-- The comparisons used 4K context, batch 64, a 96-token output cap, and native model acceleration. No TTS was started.
+- Only base-model candidates evaluated: `nemotron-3.5-bolt:e4b` and `gemma4:e4b`. Qwen 3.5 is excluded.
+- Fixed seven-case evaluation: 14 successful generations, seven per candidate.
+- Two neutral five-turn shared-history scenarios completed: Gemma 84.25/100 and Nemotron 82.50/100 average manual quality score. Gemma remains the selected initial base model; Nemotron is retained as fallback.
+- Separate persona-guided Gemma five-turn test completed using local draft `personas/host_personas_v1.json`: conversation score 78.0/100; overall host differentiation 4.3/5.
+- Persona test result: Freya showed a strategic/cultural lens, Silmeria practical design analysis, Lenneth heritage/community concern. The perspectives are promising, but all responses were 38–51 words and somewhat formal/abstract; two interpretations exceeded the evidence in the test notes.
+- Persona source: explicit original Valkyrie Hotline `team_personas.py` and the public Silmeria/Lenneth profile speech-style fields. Private memory stores were not used.
+- The new persona cards are a draft for review, not final user-approved identities and not yet integrated into the live On Air app. The runner applies exactly one active speaker card per turn while retaining shared history.
+- Persona-test settings: 4K context, batch 64, output cap 96, temperature 0.8, top_p 0.9, repeat penalty 1.05, thinking off. Model unloaded after turn 5.
 - WebUI has Overview, Live conversation, Model Lab, Episode topic, and Runtime control.
 - Topic persistence, Director inbox input, and Stop Trio safe-state latch are implemented.
-- Conversation core, Director consumption/routing, Trio Start, host personality cards, authoritative model controls, TTS, and text-polishing stage are not implemented.
+- Conversation core, Director consumption/routing, Trio Start, live persona-card loading, authoritative model controls, TTS, and text-polishing stage are not implemented.
 
 ## Next action
 
-Work with the user to define Freya, Silmeria, and Lenneth's distinct personalities. Then implement the shared conversation core and lightweight Director with `gemma4:e4b` as the initial base model. Plan a small end-of-turn grammar/fluency polish stage that preserves meaning and facts, stores raw and polished text separately, and fails open; start with deterministic cleanup before considering a same-model proofread pass.
+Review and refine the local draft cards at `personas/host_personas_v1.json` with the user. Preserve the distinct perspectives, but tighten ordinary turns to roughly 15–35 spoken words and require unsupported cultural or emotional interpretations to be framed as possibilities rather than facts. Approve and version the cards before integrating them into the live Context Builder and conversation core. Then implement the lightweight Director using `gemma4:e4b`. Keep the meaning-preserving text-polish stage as a later implementation step.
 
 ## Single source of truth for continuation
 
-Read **[handover.md](./handover.md)** before doing implementation work. It contains the complete verified state, test settings/results, limitations, SOP, architecture constraints, model choice, and next tasks.
+Read **[handover.md](./handover.md)** before doing implementation work. It contains the complete verified state, test settings/results, limitations, SOP, architecture constraints, model choice, persona-test outcome, and next tasks.
 
 All changes must follow:
 
