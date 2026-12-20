@@ -593,7 +593,8 @@ The browser page was opened at `http://127.0.0.1:18780` and connected to the dev
 - Live preview endpoint succeeded; transcript and WAV endpoints were fetched and verified; backend caption and Play commands were delivered and acknowledged.
 - TTS container reports CPU-only `torch 2.14.1+cpu`, `torch.version.cuda is None`, and `torch.cuda.is_available() is False`.
 - Final observed containers: harness healthy, Pocket TTS healthy, Ollama healthy. Ollama was not rebuilt or restarted. Only the On Air harness and new TTS sidecar were built/recreated; no other project containers were disturbed.
-- Gemma 4 E4B was the only model in Ollama `/api/ps` at final verification, with a five-minute keep-alive. TTS remained CPU-only and did not claim or use the GPU.
+- During live preview playback, Gemma 4 E4B was the only model in Ollama `/api/ps`, with a five-minute keep-alive. At the later final status check that keep-alive had expired and `loaded_models` was empty; no alternate base model was resident. TTS remained CPU-only and did not claim or use the GPU.
+- The browser's final adapter snapshot retained `playback=ended`, `position_ms=duration_ms=9840`, and `caption.visible=false`. Its 8-second heartbeat then expired, so `client_connected=false` at the final health check; opening/refreshing the WebUI registers a new page client.
 - Trio and Director remain stopped; `stop_latched=true`. No persona draft was activated.
 
 ### What this does and does not prove
