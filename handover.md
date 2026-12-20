@@ -3,8 +3,8 @@
 **Last updated:** 2026-12-20  
 **Project:** Valkyrie Hotline — On Air  
 **Repository:** https://github.com/reyanntee/valkyrie-hotline-one-air  
-**Current phase:** Foundation and conversational-model evaluation  
-**Next task:** Expand the matched grammar/conversation test suite for Nemotron 3.5 Bolt E4B and Gemma 4 E4B. Then implement the shared conversation core and lightweight Director.
+**Current phase:** Foundation complete; first matched conversational evaluation suite completed  
+**Next task:** Expand evaluation with varied prompt samples and a true sequential 3–5-turn exchange. Then define the hosts’ distinct personalities with the user before implementing the shared conversation core and lightweight Director.
 
 > **This file is the single source of truth for session handoffs.** At the end of each work session, update or replace this file with the latest verified state. A new chat should need only a short prompt telling it to read this file and continue. Do not create competing handoff documents unless there is a specific reason.
 
@@ -61,6 +61,10 @@ Two project containers are running:
 - `SOP.md` — mandatory implementation SOP
 - `HANDOFF.md` — local case-insensitive equivalent of this handover document
 - `data/topic.json`, `data/runtime.json`, `data/incoming_events.json`, `data/model_lab.json`
+- `tests/conversation_suite_v1.json` — fixed seven-case matched prompt fixture
+- `tests/run_conversation_suite.ps1` — sequential Model Lab runner with unload checks and named-case continuation
+- `tests/scorecard_v1.md` — qualitative first-pass evaluation
+- `data/conversation_suite_v1_results_complete_20261220.json` — local machine-readable results; runtime test output is not committed
 - `models/ollama` — persistent model store; do not delete
 
 Local source files and model weights are on the Windows machine. Do not commit model weights, runtime data, or secrets to GitHub. The GitHub repository is documentation-focused at present; do not assume the local source implementation is already synchronized there.
@@ -152,15 +156,24 @@ A third saved Gemma smoke test (short casual reaction, without research excerpt)
 
 That run measured 68.13 tokens/s. The harness verified that the model was unloaded after the request.
 
-**Current interpretation:** Gemma has shown higher measured throughput in the matched Model Lab tests. Both have returned concise, grammatical, conversational dialogue and used supplied facts naturally. The sample is still too small to choose a winner. Expand the controlled test suite before locking a model.
+**Expanded matched conversational evaluation (2026-12-20):** A fixed seven-case suite was run through the existing Model Lab API, with identical prompts and settings for each model. The suite covered casual banter, a continuity follow-up using four prior speaker turns, playful disagreement, topic transition, supplied research, uncertainty, and natural brevity. It produced **14 successful generations: seven per model**. The only initial failure was one Nemotron load attempt on case 04; Ollama's runner exited while loading a tensor and the harness returned HTTP 504. After confirming the two project containers were healthy and no model remained loaded, one isolated retry of the same case succeeded. The failure and recovery are recorded in the local consolidated result file. Every successful request ended with the model unloaded.
 
-There are **three saved test records** in local `data/model_lab.json`: one Nemotron and two Gemma.
+| Model | Successful runs | Average cold load | Average generation speed |
+|---|---:|---:|---:|
+| Nemotron 3.5 Bolt E4B | 7 | 58.74 s | 48.28 tokens/s |
+| Gemma 4 E4B | 7 | 52.06 s | 60.54 tokens/s |
+
+Gemma averaged about 25% higher generation throughput in this small run and was smoother on the continuity and playful-disagreement examples. Nemotron used the supplied seven-day library-loan fact correctly; Gemma asked how long the loan period was despite that information being in the excerpt. Both avoided presenting the unknown drink ingredients as confirmed. Both remained grammatical and conversational; Nemotron tended to be shorter, while Gemma sometimes added a second thought. The full local qualitative scorecard is `tests/scorecard_v1.md`.
+
+**Limitations:** These are first-pass subjective scores, one response per prompt. The continuity case supplied four earlier speaker turns and tested a fifth reply in one inference request; it was not a live multi-request conversation loop. The prompts were short (about 150–224 prompt tokens), so this does not prove 4K is sufficient for a longer live transcript. Host differentiation was not scored because the hosts have no user-approved personality cards yet. **Do not declare a permanent model winner.**
+
+There are now **17 saved Model Lab records** locally: the original three smoke tests plus the 14 successful suite generations.
 
 ## 6. Model Lab API and behavior
 
 - `POST /api/lab/test` — run one test against the two allow-listed tags.
 - `GET /api/lab/results` — retrieve saved results.
-- Saved results: `data/model_lab.json`, `schema_version: 1`.
+- Saved results: `data/model_lab.json`, `schema_version: 1` (17 records at this handoff: three prior smoke tests plus 14 suite generations).
 - Single active test lock prevents simultaneous model runs.
 - Prompt max length 2,000 chars; research excerpt max length 3,500 chars.
 - Test records include prompt, excerpt, response, model, context/batch settings, prompt/output token counts, cold-load seconds, generation seconds, wall time, and tokens/second.
@@ -181,25 +194,32 @@ Inspect before editing. Make the smallest targeted change. Save; validate syntax
 
 See local `SOP.md` and repository `instructions.md` / `agents.md`.
 
-## 8. Immediate next work: expand conversational evaluation
+## 8. Completed evaluation v1 and remaining evaluation work
 
-Continue using Model Lab and compare only Nemotron and Gemma with identical inputs/settings. Do not add TTS yet.
+The first fixed conversational grammar suite is complete. The prompt fixture, local runner, and manual scorecard are in the local `tests/` directory. Only Nemotron 3.5 Bolt E4B and Gemma 4 E4B were tested; Qwen remains excluded.
 
-Create a small fixed prompt suite:
+- Seven matched cases, 14 successful model generations (seven per model).
+- Identical prompt, research excerpt, 4,096 context, batch 64, 64-token output cap, temperature 0.8, top_p 0.9, repeat_penalty 1.05, thinking disabled, and native model acceleration.
+- Models were run one at a time. The runner checked actual harness/Ollama loaded state after each response; all 14 successful runs ended with no model loaded.
+- One initial Nemotron runner load failed at case 04 (HTTP 504 after an Ollama model-loader exit). One isolated retry succeeded with the same settings. Preserve this failure/recovery in the record; do not hide it or treat it as a recurring fault.
+- Average throughput: Nemotron 48.28 tokens/s; Gemma 60.54 tokens/s. Average cold load: Nemotron 58.74 s; Gemma 52.06 s.
+- Initial qualitative impression: Gemma was smoother on the continuity and playful examples; Nemotron integrated the supplied seven-day research fact more accurately and was generally more concise. Both handled the unknown-ingredients prompt without asserting unsupported facts.
+- No permanent model winner is selected. Review `tests/scorecard_v1.md` locally for the case and criterion notes.
 
-1. **Casual banter:** quick spontaneous reaction and humor.
-2. **Follow-up continuity:** refer to a specific earlier conversational detail without restating the setup.
-3. **Playful disagreement:** disagree lightly without turning into a debate essay.
-4. **Topic transition:** move naturally to a related point.
-5. **Research excerpt:** incorporate one supplied fact naturally, not as a report.
-6. **Uncertainty:** avoid inventing details not present in the excerpt.
-7. **Brevity:** answer in one or two fluent sentences without awkwardly forcing an exact word count.
+### Important evaluation boundary
 
-Then test a short shared multi-turn exchange (3–5 turns) for continuity. Score outputs manually on grammar, naturalness, warmth/humor, non-assistant-like phrasing, context retention, use of supplied facts, brevity, repetition, and host differentiation. Measure speed separately. Use more than one prompt before selecting a winner.
+The continuity prompt contained four prior speaker turns and asked for the next reply in one API call. This verified context use, not an actual sequential multi-request 3–5-turn live exchange. The suite also contains one prompt per category, so the sample is not broad enough to choose a final model.
 
-Do not increase context preemptively. Confirm whether 4K is enough for the actual prompt composition.
+### Immediate next task
 
-## 9. After base-model evaluation
+1. Add several prompt variants for the categories with meaningful differences (continuity, research grounding, uncertainty, and spontaneous dialogue).
+2. Run a true sequential 3–5-turn exchange: carry each generated reply into the next turn's shared history, keep the same approved settings, and compare the two models in separate sequential runs.
+3. Keep the evaluation manual and transparent. Record cold load separately from generation throughput; do not score host differentiation before personality cards exist.
+4. After the next evaluation pass, work with the user to define Freya, Silmeria, and Lenneth's distinct personalities. Do not invent their traits.
+5. Keep 4K unless an observed prompt/history composition demonstrates truncation. Do not add TTS during model evaluation.
+
+Do not implement the conversation runtime merely to make the test appear live; the sequential exchange can remain a controlled evaluation harness exercise until the conversation core is deliberately implemented.
+## 9. Implementation after the next evaluation and personality design
 
 1. Work with the user to define the distinct personalities of Freya, Silmeria, and Lenneth. Do not invent their traits.
 2. Create concise, versioned personality cards.
@@ -230,8 +250,8 @@ Repository: `reyanntee/valkyrie-hotline-one-air`, private, default branch `main`
 
 This handover is the central continuation document. Keep it updated at the end of every session. Update `current.md` only as a short status/next-step summary pointing back here. Keep repository README accurate, but do not duplicate the full handoff there.
 
-The latest local implementation and model artifacts are not automatically synchronized to GitHub. If syncing source is requested, inspect repository state first and commit source/config/docs deliberately. Never commit model weights, runtime data, secrets, or temporary test output.
+The latest local implementation and model artifacts are not automatically synchronized to GitHub. The local seven-case fixture, PowerShell runner, and qualitative scorecard are local project files; the raw consolidated run output and Model Lab runtime data remain local and are not committed. If syncing source is requested, inspect repository state first and commit source/config/docs deliberately. Never commit model weights, runtime data, secrets, or temporary test output.
 
 ## 12. Minimal prompt for the next chat
 
-> Continue Valkyrie Hotline — On Air. Read the repository's latest `handover.md` first; it is the single source of truth. Inspect the current local project before editing, follow STOP → DIAGNOSE → EDIT → SAVE → QA → RUN → OBSERVE → REPEAT, and continue with the next task listed in the handover. Do not disturb other projects or containers. Only compare Nemotron 3.5 Bolt E4B and Gemma 4 E4B; Qwen is excluded. Do not claim the trio/Director runtime or TTS is implemented.
+> Continue Valkyrie Hotline — On Air. Read the repository's latest `handover.md` first; it is the single source of truth. Inspect the local project and follow STOP → DIAGNOSE → EDIT → SAVE → QA → RUN → OBSERVE → REPEAT. Continue the matched Nemotron 3.5 Bolt E4B vs Gemma 4 E4B evaluation with varied prompts and a true sequential 3–5-turn exchange; Qwen remains excluded. Then define the three hosts' personalities with the user before implementing the shared conversation core and lightweight Director. Do not disturb unrelated containers or claim Trio/Director runtime or TTS is implemented.
