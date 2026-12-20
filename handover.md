@@ -1,10 +1,10 @@
 # Valkyrie Hotline — On Air: Current Handover
 
-**Last updated:** 2026-12-20  
+**Last updated:** 2026-12-21  
 **Project:** Valkyrie Hotline — On Air  
 **Repository:** https://github.com/reyanntee/valkyrie-hotline-one-air  
-**Current phase:** Foundation complete; `gemma4:e4b` selected; neutral and persona-guided five-turn tests completed; three persona-card drafts remain unapproved; isolated rewrite experiments completed but no rewrite stage is planned for enforcing a fixed word count  
-**Next task:** Review persona drafts v1–v3 with the user, then continue the conversation core and lightweight Director. Replies should be quick and natural, with 32 words as an optional pacing reference—not a hard ceiling. Add TTS after the text conversation loop is stable and evaluate real spoken pacing and end-to-end latency.
+**Current phase:** Foundation and authoritative inference controls complete; `gemma4:e4b` selected; development WebUI adapter and one-turn Gemma + Pocket TTS spoken-preview path implemented and live-tested; three persona-card drafts remain unapproved; the full conversation core/Director/Trio is still not implemented  
+**Next task:** Review persona drafts v1–v3 with the user, then continue the shared conversation core and lightweight Director. Audition the local Pocket TTS voice samples and decide whether its voice character is adequate for preview use; compare CosyVoice3 only if expressiveness warrants it. Keep preview separate from the eventual live Trio. Replies should be natural, with 32 words as an optional pacing reference—not a hard ceiling.
 
 > **This file is the single source of truth for session handoffs.** At the end of each work session, update or replace this file with the latest verified state. A new chat should need only a short prompt telling it to read this file and continue. Do not create competing handoff documents unless there is a specific reason.
 
@@ -37,31 +37,35 @@ Keep this project isolated. Do not stop, remove, reconfigure, or reuse container
 
 Local project directory: `F:\Docker\Projects\valkyrie-hotline-on-air`
 
-Two project containers are running:
+Three project containers are running:
 
 | Service | Container | Image | Host binding |
 |---|---|---|---|
 | Personality harness / WebUI | `valkyrie-hotline-on-air-harness` | `valkyrie-hotline-harness:bootstrap` | `127.0.0.1:18780 → 8000` |
+| Pocket TTS CPU sidecar | `valkyrie-hotline-on-air-tts` | `valkyrie-pocket-tts:0.1` | internal Docker network only; port 8001 |
 | Inference | `valkyrie-hotline-on-air-ollama` | `ollama/ollama:0.40.24` | `127.0.0.1:11435 → 11434` |
 
 - Harness → Ollama internal URL: `http://ollama:11434`.
-- Host Ollama API: `http://127.0.0.1:11435`.
-- WebUI: `http://127.0.0.1:18780`.
+- Harness → TTS internal URL: `http://pocket-tts:8001`.
+- Host Ollama API: `http://127.0.0.1:11435`; WebUI: `http://127.0.0.1:18780`.
 - Ollama image pinned to `0.40.24`; cloud features disabled with `OLLAMA_NO_CLOUD=true`.
-- Model storage: `models/ollama`.
-- Harness uses Python standard library only. No pip dependencies are needed for current text-only tests.
-- Last observed QA: both containers healthy; harness health endpoint OK; Ollama API responsive.
+- Model storage: `models/ollama`; Pocket TTS model cache: named volume `pocket-tts-cache`.
+- Harness remains Python standard library only. The separate TTS image pins CPU-only PyTorch and its tested-compatible tokenizer.
+- Pocket TTS has no GPU device assignment; it is constrained to 2 CPUs / 2 GiB RAM. The inference service retains the RTX 3060.
+- Last observed QA: all three project containers healthy; harness health/API responsive; TTS health ready; Ollama API responsive.
 
 ### Important local files
 
 - `compose.yaml`, `Dockerfile`
-- `app.py` — stdlib HTTP harness, topic/runtime APIs, Director inbox, Model Lab
-- `web/index.html` — vertical navigation UI and Model Lab
+- `app.py` — stdlib HTTP harness, topic/runtime APIs, Director inbox, Model Lab, single-turn spoken preview
+- `dev_adapter.py` — dev-only backend command queue and playback/caption telemetry bridge
+- `web/index.html` — vertical navigation UI, Model Lab, spoken preview player, caption overlay, and development controls
+- `tts/tts_service.py`, `tts/Dockerfile.tts` — isolated Pocket TTS CPU sidecar
 - `README.md` — local deployment and test notes
 - `SOP.md` — mandatory implementation SOP
 - `handover.md` — local synchronized copy of this handover document
 - `personas/host_personas_v1.json`, `personas/host_personas_v2.json`, `personas/host_personas_v3.json` — original adaptation, plain-language/evidence refinement, and strict spoken-commentary refinement; all are drafts, not approved or connected to the live runtime
-- `data/topic.json`, `data/runtime.json`, `data/incoming_events.json`, `data/model_lab.json`
+- `data/topic.json`, `data/runtime.json`, `data/incoming_events.json`, `data/model_lab.json`, `data/preview_turns.json`, and generated WAV files under `data/audio/`
 - `tests/conversation_suite_v1.json` — fixed seven-case matched prompt fixture
 - `tests/run_conversation_suite.ps1` — sequential Model Lab runner with unload checks and named-case continuation
 - `tests/scorecard_v1.md` — qualitative first-pass evaluation
@@ -72,13 +76,14 @@ Two project containers are running:
 - `tests/multiturn_exchange_v5.json` — same scenario/cues/settings with persona v2 and softer spoken-length/evidence rules
 - `tests/multiturn_exchange_v6.json` — same scenario/cues/settings with persona v3 and a 32-word hard-limit instruction
 - `tests/run_multiturn_comparison.py` — standard-library sequential runner with per-turn metrics and unload verification
-- `tests/run_rewrite_experiment.py`, `tests/test_rewrite_mechanism.py`, and `tests/test_model_lifecycle.py` — isolated rewrite diagnostics and focused tests for the authoritative inference model lifecycle; no rewrite stage is integrated into runtime
+- `tests/run_rewrite_experiment.py`, `tests/test_rewrite_mechanism.py`, `tests/test_model_lifecycle.py`, `tests/test_dev_adapter.py`, and `tests/test_preview_and_dev_adapter.py` — isolated rewrite diagnostics, model lifecycle tests, and development adapter / preview API tests; no mandatory rewrite stage is integrated into runtime
 - `tests/rewrite_mechanism_scorecard_v1_v2.md` — manual assessment and measured results for free-paraphrase v1 and extractive-only v2
 - `tests/multiturn_scorecard_template.md`, `tests/multiturn_scorecard_v2.md`, `tests/multiturn_scorecard_v3.md`, `tests/multiturn_scorecard_v4_persona.md`, and `tests/multiturn_scorecard_v6_persona.md` — shared rubric, neutral comparisons, and persona-guided evaluation
 - `data/conversation_suite_v1_results_complete_20261220.json` — local machine-readable seven-case results
 - `data/multiturn_v2_results_20261220.json` / `.csv`, `data/multiturn_v3_results_20261220.json` / `.csv`, and `data/multiturn_v4_results_20261220.json` / `.csv`, `data/multiturn_v5_results_20261220.json` / `.csv`, `data/multiturn_v6_results_20261220.json` / `.csv` — local five-turn results and per-turn variables; runtime test output is not committed
 - `data/rewrite_v1_results_20261220.json` / `.csv`, `data/rewrite_v2_results_20261220.json` / `.csv`, and `data/rewrite_v2_v5_results_20261220.json` / `.csv` — local isolated rewrite experiments; result outputs remain uncommitted
 - `models/ollama` — persistent model store; do not delete
+- `tts/Dockerfile.tts` pins `torch==2.14.1+cpu` and `tokenizers==0.23.3`; the latter is required because Pocket TTS 4.0.1 expects a tokenizer API removed in tokenizers 1.0.0
 
 Local source files and model weights are on the Windows machine. Do not commit model weights, runtime data, or secrets to GitHub. The GitHub repository is documentation-focused at present; do not assume the local source implementation is already synchronized there.
 
@@ -101,18 +106,22 @@ Open **http://127.0.0.1:18780**. Vertical menu:
 - Model Lab allows only the two chosen model tags and shares `MODEL_OPERATION_LOCK` with inference load/unload operations, preventing concurrent GPU model operations. It also unloads and verifies a clean inference state before and after each Model Lab test.
 - Model Lab sets `keep_alive: 0`, so the test model unloads after a request.
 - Runtime Control exposes the configured default (`gemma4:e4b`) and the approved Nemotron fallback; load/unload is verified against Ollama `/api/ps`.
+- **Single-turn spoken preview:** Live conversation can generate one Gemma reply for a selected host, synthesize that exact text with the shared Pocket TTS CPU model, persist the text and WAV together, and show an audio player in the transcript. The full utterance is shown as an on-air caption while the audio plays and hidden at pause/end.
+- **Development WebUI adapter:** When `VALKYRIE_DEV_ADAPTER=true`, the backend can enqueue Play, Pause, Stop, Show caption and Hide caption commands for the registered local browser. The page reports playback position, duration, caption state and command acknowledgements. The queue is bounded and client-scoped.
+- Development controls are enabled in the local Compose configuration only. The app defaults the adapter off when the environment variable is absent. The WebUI and service remain bound to localhost; the TTS container is internal-only.
 
 ### Not implemented yet — do not claim otherwise
 
-- Conversation core and host generation loop. Transcript API currently returns no host messages.
+- Shared conversation core and Trio host-generation loop. Current transcript records are isolated spoken-preview turns, not turns from a shared live conversation.
 - Director consumption, acknowledgement, routing, turn eligibility, and host selection. Inbox events remain pending.
 - Trio Start; currently HTTP 409 because the runtime is not implemented.
 - On Air host personality cards v1–v3 are present locally, adapted only from the original Valkyrie Hotline's explicit persona/style source and subsequent public test observations. Three persona-guided five-turn Gemma tests were completed. They are not user-approved, loaded by the app, or integrated into the live runtime.
-- TTS.
+- Full live-Trio TTS integration. Pocket TTS 4.0.1 is installed and exercised only through the one-turn development preview; the sidecar is not yet part of a live Director/host loop.
+- Word-timed captions, token/phoneme alignment, translated captions, and coordinated multi-host overlap in the On Air UI. Current captions display the full utterance during playback.
 - End-of-turn grammar/fluency polishing (planned only; not implemented).
 - Stop Trio cancellation of an active generation has not yet been exercised because no conversation-generation loop exists.
 
-The transcript UI and Director input handoff are real surfaces/contracts, but they are not a functioning live trio yet.
+The transcript UI, spoken-preview surface, development playback/caption controls, and Director input handoff are real surfaces/contracts, but they are not a functioning live trio yet.
 
 ## 5. Model selection: only two candidates
 
@@ -498,6 +507,101 @@ Keep one shared TTS engine and three host voice profiles. Reuse the earlier Proj
 
 After the text conversation loop is stable, compare one or two real-voice cases: a clean non-overlap exchange, and a brief natural two-host interjection followed by Stop Trio during speech. Measure time-to-first-audio, real-time factor, complete turn latency, pronunciation/intelligibility, overlap duration, pauses and cancellation. Do not optimize to a fixed 32-word cap.
 
+## 8D. Pocket TTS CPU spoken preview and backend WebUI development adapter (2026-12-21)
+
+This session converted the previous TTS shortlist into a local, working **single-turn spoken-preview path**. The full Trio conversation loop and Director remain unimplemented. The preview is deliberately separate from live Trio state and does not activate the unapproved persona cards.
+
+### Existing caption behavior reviewed
+
+Read-only inspection of the older Project Freya staging files found this caption/audio pattern:
+
+- One reusable browser `AudioContext` at 48 kHz, a shared dynamics compressor/limiter, independent per-host gain and stereo pan.
+- A full-utterance caption card appears when that audio clip starts and is removed on pause, end or error. The old renderer displayed English plus optional Japanese and Chinese lines.
+- The reference does not perform word-timed subtitle alignment. Its caption is the complete utterance, synchronized to the life of the clip.
+- The older prebuffered playback path can overlap up to two speakers; its incremental streaming path explicitly disallows overlap.
+
+On Air currently reuses the **full-utterance caption principle** in a local transcript overlay. It does not yet implement phoneme/word alignment, translations or overlapping host clips.
+
+### Pocket TTS local benchmark and choice for preview
+
+Pocket TTS 4.0.1 was installed in a separate host-side virtual environment under `F:\Valkyrie-TTS-Lab`, outside the project source tree. A three-voice CPU benchmark used the same English sample utterance, on the Ryzen 7 5800X with two CPU threads:
+
+| Preview role | Built-in voice | First chunk | Render time | Audio duration | Real-time factor |
+|---|---|---:|---:|---:|---:|
+| Freya | Anna | 198 ms | 3.020 s | 7.600 s | 2.517x |
+| Silmeria | Eve | 170 ms | 2.717 s | 6.720 s | 2.474x |
+| Lenneth | Marius | 130 ms | 2.178 s | 5.440 s | 2.498x |
+
+Model cold load in that host benchmark was 6.562 s; role voice setup was about 2.1–2.3 s. The voice mapping is only an initial timbre separation for audition, not a final personality/voice approval. The sample WAVs and benchmark JSON remain on the local machine, not in GitHub.
+
+The project now has a separate `pocket-tts` container:
+- Pocket TTS 4.0.1, one shared model and three built-in role voice states.
+- No GPU device assignment; the service is constrained to 2 CPUs and 2 GiB RAM.
+- A persistent named cache volume, internal-only port 8001, no host port binding.
+- Dockerfile pins `torch==2.14.1+cpu` from the PyTorch CPU wheel index and `tokenizers==0.23.3`. The CPU pin avoids installing CUDA libraries; tokenizer pin is necessary because Pocket TTS 4.0.1 calls an API absent in tokenizers 1.0.0.
+- An import-time guard refuses a CUDA-enabled PyTorch build.
+
+This was important: the first container image attempt with the current PyPI torch dependency would have pulled NVIDIA CUDA runtime libraries. That build was stopped before deployment; the final image explicitly uses the CPU wheel. The first sidecar start with tokenizers 1.0.0 hit `Tokenizer.get_vocab_size`; the image was rebuilt with 0.23.3 and then started healthy. Current container logs show model ready at 24 kHz and the three role mappings.
+
+### Single-turn preview path
+
+Local source files changed/added: `app.py`, `compose.yaml`, `Dockerfile`, `.dockerignore`, `web/index.html`, `tts/tts_service.py`, `tts/Dockerfile.tts`, `dev_adapter.py`, `tests/test_dev_adapter.py`, and `tests/test_preview_and_dev_adapter.py`.
+
+- The Live conversation view now has a cue field, host selector, and **Generate spoken turn** action.
+- `POST /api/preview/turn` uses the selected approved base inference model (currently Gemma 4 E4B) to generate one standalone host reply, passes exactly that text to Pocket TTS, then stores a transcript record and matching WAV.
+- `GET /api/conversation` includes these preview records so the visible text and audio refer to the same turn. The WAV is served through `/api/preview/audio/<turn_id>.wav`.
+- Each transcript card has a browser audio player. While it plays, the full utterance appears in the on-air caption overlay; pausing or ending playback hides the caption. The transcript card remains for replay.
+- Runtime status now reports the TTS sidecar state and CPU device. The current preview route is single-turn and serializes live preview requests with inference lifecycle operations; it does not start Trio or consume Director inbox events.
+- Runtime audio files and preview metadata are stored locally in `data/audio/` and `data/preview_turns.json`; they are runtime data and must not be committed.
+
+### Development WebUI adapter
+
+`dev_adapter.py` provides a development-only backend control adapter. The Compose environment sets `VALKYRIE_DEV_ADAPTER=true` for this local setup; the app defaults it off if the environment variable is absent. The adapter has one registered page/client, an 8-second heartbeat timeout, a bounded 32-command queue, validated turn/client IDs, and command acknowledgements.
+
+Routes:
+- `GET /api/dev/ui/state` — adapter status, playback/caption snapshot, preview transcript.
+- `POST /api/dev/ui/connect` — register the current WebUI page.
+- `GET /api/dev/ui/command?client_id=...` — poll for a backend-issued command.
+- `POST /api/dev/ui/control` — queue `play`, `pause`, `stop`, `caption_show`, or `caption_hide`.
+- `POST /api/dev/ui/heartbeat` — send playback position/duration and caption state.
+- `POST /api/dev/ui/ack` — acknowledge command result.
+
+The WebUI polls for backend commands, sends playback/caption telemetry and acknowledges completed or failed actions. The dev panel is hidden unless the adapter reports enabled. Audio autoplay remains subject to browser permission/user gesture; the normal embedded audio player remains available even when backend remote Play is blocked.
+
+### Actual live turn and observed backend control
+
+A real preview was generated from Gemma 4 E4B and Pocket TTS for Freya / Anna. The prompt asked for a welcoming first thirty seconds of a show.
+
+Transcript:
+> Something really natural is just to set the vibe immediately, maybe by saying something like, "Glad you tuned in, settle in; we've got a good few things coming up."
+
+Observed turn metrics:
+- Inference model: `gemma4:e4b`; 174 prompt tokens, 38 output tokens.
+- Inference response wall time: 42.94 s; model-reported generation time: 0.58 s; 65.99 tokens/s. This was the first request after a cold model load; do not interpret the request wall time as generation speed.
+- Pocket TTS voice: Anna; first chunk 418 ms; synthesis 6.733 s; output duration 9.840 s; measured real-time factor 1.461x.
+- WAV: HTTP 200, `audio/wav`, valid `RIFF` header, 944,698 bytes.
+- The exact reply and WAV are linked by turn ID `d039f678980548868d482201b6685708` in local preview storage.
+
+The browser page was opened at `http://127.0.0.1:18780` and connected to the dev adapter. A backend `caption_show` command was acknowledged as `caption_shown`; a backend `play` command was acknowledged as `started`. The browser heartbeat reported playback in progress with the corresponding caption visible. After the clip's natural 9.84-second end, the browser reported `ended` and the caption was hidden. This verifies the browser audio element and caption lifecycle through the backend adapter. It does **not** constitute a subjective voice-quality review by the assistant; user audition and approval remain outstanding.
+
+### QA and final observed runtime
+
+- `python -m py_compile app.py dev_adapter.py tts\\tts_service.py` and compilation of every `tests/test_*.py` passed.
+- `python -m unittest discover -s tests -p 'test_*.py' -v` passed **28/28**: 9 adapter unit tests, 4 model-lifecycle tests, 5 preview/adapter API tests, and 10 rewrite-mechanism tests.
+- `docker compose config --quiet` passed.
+- Extracted inline WebUI JavaScript passed `node --check`.
+- Live preview endpoint succeeded; transcript and WAV endpoints were fetched and verified; backend caption and Play commands were delivered and acknowledged.
+- TTS container reports CPU-only `torch 2.14.1+cpu`, `torch.version.cuda is None`, and `torch.cuda.is_available() is False`.
+- Final observed containers: harness healthy, Pocket TTS healthy, Ollama healthy. Ollama was not rebuilt or restarted. Only the On Air harness and new TTS sidecar were built/recreated; no other project containers were disturbed.
+- Gemma 4 E4B was the only model in Ollama `/api/ps` at final verification, with a five-minute keep-alive. TTS remained CPU-only and did not claim or use the GPU.
+- Trio and Director remain stopped; `stop_latched=true`. No persona draft was activated.
+
+### What this does and does not prove
+
+Pocket TTS is a viable CPU speech-preview implementation on this machine and is now the first local voice engine to audition. Its built-in voices have not yet been approved for Freya/Silmeria/Lenneth character fit. The first actual Freya clip was generated and browser playback completed, but the TTS model/voices are not a final production choice.
+
+The current implementation is **not** a full podcast runtime: one request still generates one selected host reply; the Director does not select the host, no shared conversation history is passed into successive turns, host persona cards remain unapproved/unloaded, no Trio Start exists, and overlapping host speech is not integrated. The existing full-utterance caption overlay is a useful first caption behavior only.
+
 ## 9. Implementation after model selection and personality design
 
 1. Keep local persona drafts v1–v3 unapproved until the user reviews the three voices and preferred spoken delivery. Do not assume any draft is final.
@@ -509,7 +613,7 @@ After the text conversation loop is stable, compare one or two real-voice cases:
 7. Route pending inbox events through the Director and implement clear pending → consumed/acknowledged behavior.
 8. **Completed:** implement authoritative inference-model load/unload controls, serialize them with Model Lab, and verify actual Ollama loaded state. Keep the configured default Gemma 4 E4B; Nemotron remains the fallback.
 9. Implement Trio Start only when conversation loop, cancellation, safe-stop handling, and truthful state reporting are real and testable.
-10. Add TTS after the text conversation loop is stable. Benchmark Fun-CosyVoice3 0.5B first for expressive delivery; compare Pocket TTS as a CPU fallback and Qwen3-TTS 0.6B as a secondary option. Treat upstream latency claims as hypotheses, not local results. Serialize GPU lifecycle across inference and GPU TTS; measure memory, first-audio latency, real-time factor, total turn latency, voice differentiation, intelligibility and Stop Trio cancellation. Keep text-only operation available.
+10. The Pocket TTS CPU engine now powers a local single-turn spoken preview; this is a preview adapter only, not full live-Trio TTS. Have the user audition the three generated local voice samples and the actual Freya turn for voice character, pronunciation and pacing. If expressiveness is inadequate, benchmark Fun-CosyVoice3 0.5B separately and consider Qwen3-TTS 0.6B only as a secondary option. Keep CPU TTS and GPU inference serialized only where needed; do not co-load a GPU TTS model with Gemma on the 8 GB GPU. Later integrate the approved shared TTS engine with live turn-taking, caption alignment and Stop Trio cancellation. Keep text-only operation available.
 11. After real text/TTS tests, decide whether any minimal cleanup is necessary. Start with deterministic whitespace/punctuation cleanup; avoid a second LLM pass unless a measured fluency issue justifies its latency and semantic risk.
 12. Keep TTS replaceable and optional; text-only operation must continue to work.
 
@@ -517,15 +621,15 @@ After the text conversation loop is stable, compare one or two real-voice cases:
 ## 10. Architecture constraints to preserve
 
 - One shared inference model instance; never one copy per host.
-- Keep logical modules in the harness initially; two containers only unless a demonstrated need justifies more.
+- Keep conversation and Director modules in the harness initially. The one isolated CPU TTS sidecar is now justified; add no further services unless a demonstrated need justifies them.
 - No Redis, broker, vector DB, elaborate agent framework, worker pool, or unnecessary infrastructure.
 - Director coordinates eligibility/turn-taking; it must not dictate each sentence.
 - Hosts may naturally choose not to speak.
 - Keep interfaces/schema versioned and implementations replaceable.
 - Personality, topic/research, group conversation, and runtime state stay separate.
 - Preserve provenance for supplied research.
-- TTS must remain replaceable; text-only operation must remain available as a fallback.
-- Bind WebUI and Ollama to localhost. Do not expose to LAN/Internet without authentication and an explicit security review.
+- TTS must remain replaceable; text-only operation must remain available as a fallback. The current Pocket TTS path is a preview adapter, not a locked production voice decision.
+- Bind WebUI and Ollama to localhost; keep TTS internal-only. Do not expose to LAN/Internet without authentication and an explicit security review.
 
 ## 11. GitHub and local sync notes
 
@@ -537,4 +641,4 @@ The latest local implementation and model artifacts are not automatically synchr
 
 ## 12. Minimal prompt for the next chat
 
-> Continue Valkyrie Hotline — On Air. Read the repository's latest `handover.md` first; it is the single source of truth. The initial base model is selected: `gemma4:e4b`; keep Nemotron 3.5 Bolt E4B installed as a fallback. Authoritative WebUI load/unload controls are implemented and tested; current final state is no model loaded. Inspect the local project and follow STOP → DIAGNOSE → EDIT → SAVE → QA → RUN → OBSERVE → REPEAT. Persona drafts v1–v3 remain unapproved. Treat 32 words as an optional pacing reference, not a hard limit. Conditional same-model rewrite experiments v1/v2 are complete diagnostics and neither should be integrated as mandatory length enforcement; prioritize quick, natural dialogue over exact word counts. Review/approve the host cards, then implement the shared conversation core and lightweight Director. Once the text loop is stable, benchmark expressive local TTS: Fun-CosyVoice3 0.5B first, Pocket TTS as CPU fallback, Qwen3-TTS 0.6B as a secondary candidate. Test actual listening quality and end-to-end latency, not vendor claims. Do not add a second resident model or disturb unrelated containers; do not claim Trio/Director runtime or TTS is implemented.
+> Continue Valkyrie Hotline — On Air. Read the repository's latest `handover.md` first; it is the single source of truth. `gemma4:e4b` is the selected base model; Nemotron 3.5 Bolt E4B remains the fallback. WebUI-authoritative inference load/unload controls are implemented. A local Pocket TTS 4.0.1 CPU sidecar and a one-turn Gemma + audio preview have now been implemented and live-tested. The backend development adapter can control the local WebUI audio and captions; the latest test reached playback-ended and caption-hidden state. Three built-in voice samples and the actual Freya turn still need user audition/voice approval. Persona drafts v1–v3 remain unapproved. Treat 32 words as an optional pacing reference, not a hard limit. The preview is not the live Trio: implement the shared conversation history, lightweight Director consume/route/selection and safe cancellation next. Do not activate persona drafts without approval, do not add another GPU-resident model, and do not disturb unrelated containers. Follow STOP → DIAGNOSE → EDIT → SAVE → QA → RUN → OBSERVE → REPEAT.
