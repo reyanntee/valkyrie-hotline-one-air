@@ -34,6 +34,12 @@ Two isolated same-model rewrite experiments were completed as diagnostics. Free-
 
 Next: review and approve the host cards, build the shared conversation loop and lightweight Director, then add TTS once text generation and turn-taking are stable. Judge pacing with real voices by listening quality, time-to-first-audio, total turn latency and interruption behavior—not a strict word counter.
 
+## TTS and natural voice overlap (reference-tested)
+
+A read-only review of the older Project Freya / Valkyrie audio implementation found a useful reference design: one shared TTS engine with separate host voice profiles, plus a prebuffered browser mixer that permits up to two simultaneous speakers with per-host gain/pan and a limiter. Two isolated synthetic-PCM tests passed against that reference scheduler, including a headless-browser playback test. The incremental streaming path in that reference explicitly does not support overlap. These tests validate playback scheduling only; they do not mean TTS or overlap is integrated into On Air. The current On Air runtime remains text-only. See Section 8B of [handover.md](./handover.md) for exact scope and results.
+
+The intended On Air direction is occasional, Director-approved two-host overlap for natural interjections, with one active speaker as the default and a hard maximum of two. Keep the 32-word target optional and judge real pacing by listening quality.
+
 ## Planned text polish
 
 A minimal post-generation grammar/fluency stage remains planned. It must preserve meaning, facts, host tone, and approximate length; make no substantive additions; retain both raw and polished text; and fail open to the original output. Do not add a second resident model on the 8 GB GPU.
