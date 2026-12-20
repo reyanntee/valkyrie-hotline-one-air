@@ -72,3 +72,7 @@ All implementation follows:
 **STOP → DIAGNOSE → EDIT → SAVE → QA → RUN → OBSERVE → REPEAT**
 
 Keep the deployment modular and local-first. Do not disturb other Docker projects, do not commit model weights or runtime data, and do not add unnecessary queues, brokers, vector databases, or agent frameworks.
+
+## Final live verification (2026-12-21)
+
+A fresh live audience event completed three spoken host turns in sequence: Lenneth/Fantine, Freya/Anna and Silmeria/Eve. All three WAV files were served successfully and validated as RIFF/WAVE. TTS synthesis took 9.00 s, 10.88 s and 9.37 s for 12.80 s, 15.84 s and 14.08 s of audio; first-audio timings were 138 ms, 128 ms and 127 ms. The 47-test suite, Python compilation, inline WebUI JavaScript syntax check and Compose validation pass. Trio is stopped, Gemma is explicitly unloaded, Pocket TTS is ready, and all containers are healthy. Browser listening acceptance—including voice clarity and actual turn transitions—is still required before production approval. See Section 8G of [handover.md](./handover.md).
